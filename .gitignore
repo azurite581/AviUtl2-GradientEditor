@@ -105,7 +105,7 @@ pixel_shader.h
 vertex_shader.h
 
 /.ruler/
-
+*.bak.ruler-generated
 
 # START Ruler Generated Files
 /.agent/rules/ruler.md
