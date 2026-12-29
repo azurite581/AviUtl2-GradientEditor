@@ -373,6 +373,11 @@ bool MarkerTrack::handleInput(gradient::MarkerList& list, const ImVec2& mouse_po
 
 bool MarkerTrack::isDoubleClickedMarker(const ImVec2& mouse_pos) const
 {
+    if (!m_io_enable || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) ||
+        !ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)) {
+        return false;
+    }
+
     if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
         auto [hit, id] = hitTest(mouse_pos, m_last_selected_marker, m_last_selected_mid);
         return hit == HitKind::Marker;
