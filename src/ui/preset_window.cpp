@@ -276,16 +276,24 @@ void PresetWindow::renderCategoryEditorPopup(gradient::PresetStore& store)
                         }
                     };
 
+                    const bool is_default_category = (m_old_category_name == gradient::PresetStore::DEFAULT_CATEGORY);
+                    const bool has_presets         = !store.getPresetsInCategory(m_old_category_name).empty();
+                    const bool disable_delete_only = is_default_category && has_presets;
+
+                    if (disable_delete_only) ImGui::BeginDisabled();
                     if (ImGui::MenuItem(cfg.tr(L"カテゴリのみ").c_str())) {
                         adjustIndexBeforeDelete();
-                        if (auto r = store.addCategory(gradient::PresetStore::DEFAULT_CATEGORY); !r && m_ctx.logger) m_ctx.logger->error("{}", r.error());
-                        if (auto r = store.replaceCategoryNameInPresets(m_old_category_name, gradient::PresetStore::DEFAULT_CATEGORY); !r && m_ctx.logger) m_ctx.logger->error("{}", r.error());
+                        if (has_presets) {
+                            if (auto r = store.addCategory(gradient::PresetStore::DEFAULT_CATEGORY); !r && m_ctx.logger) m_ctx.logger->error("{}", r.error());
+                            if (auto r = store.replaceCategoryNameInPresets(m_old_category_name, gradient::PresetStore::DEFAULT_CATEGORY); !r && m_ctx.logger) m_ctx.logger->error("{}", r.error());
+                        }
                         if (auto r = store.deleteOnlyCategory(m_old_category_name); !r && m_ctx.logger) {
                             m_ctx.logger->error("{}", r.error());
                         } else {
                             reloadCategories(store);
                         }
                     }
+                    if (disable_delete_only) ImGui::EndDisabled();
 
                     if (ImGui::MenuItem(cfg.tr(L"プリセットごと").c_str())) {
                         adjustIndexBeforeDelete();
