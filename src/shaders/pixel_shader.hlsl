@@ -48,9 +48,6 @@ cbuffer pixelBuffer : register(b0)
     float2 pad;
 };
 
-Texture2D src : register(t0);
-SamplerState samp : register(s0);
-
 #define EPS 1e-6
 
 // 黒付近は通常のlerpにフォールバックする

@@ -18,7 +18,6 @@ bool GradientTexture::ensureSize(Microsoft::WRL::ComPtr<ID3D11Device> device, in
     int32_t new_height = (height > 0) ? height : 1;
 
     if (m_texture_width != new_width || m_texture_height != new_height) {
-        m_srv.Reset();
         m_output_srv.Reset();
         m_rtv.Reset();
         m_texture_width  = new_width;
@@ -26,26 +25,9 @@ bool GradientTexture::ensureSize(Microsoft::WRL::ComPtr<ID3D11Device> device, in
         m_has_rendered   = false;
     }
 
-    if (!m_pixel_constant_buffer) {
-        if (!GradientRenderer::initPixelConstantBuffer(device, m_pixel_constant_buffer)) {
-            ::OutputDebugStringA("Failed to initialize constant buffer\n");
-            return false;
-        }
-    }
-
-    const uint32_t white_color[4] = {255, 255, 255, 255};
-    if (!m_srv) {
-        auto result = GradientRenderer::createSolidColorTexture(
-            device, m_texture_width, m_texture_height, white_color, nullptr, m_srv.ReleaseAndGetAddressOf());
-        if (!result) {
-            ::OutputDebugStringA(result.error().c_str());
-            return false;
-        }
-    }
-
     if (!m_rtv) {
-        auto result = GradientRenderer::createSolidColorTexture(
-            device, m_texture_width, m_texture_height, white_color, m_rtv.ReleaseAndGetAddressOf(), m_output_srv.ReleaseAndGetAddressOf());
+        auto result = GradientRenderer::createRenderTargetTexture(
+            device, m_texture_width, m_texture_height, m_rtv.ReleaseAndGetAddressOf(), m_output_srv.ReleaseAndGetAddressOf());
         if (!result) {
             ::OutputDebugStringA(result.error().c_str());
             return false;
@@ -75,12 +57,10 @@ void GradientTexture::render(
     GradientRenderer::runOffscreenRendering(
         context,
         resources,
-        m_pixel_constant_buffer.Get(),
         &buffer_values,
         static_cast<uint32_t>(m_texture_width),
         static_cast<uint32_t>(m_texture_height),
-        m_rtv.Get(),
-        m_srv.Get());
+        m_rtv.Get());
 
     m_last_gradient = gradient;
     m_has_rendered  = true;
@@ -108,8 +88,6 @@ gradient::Color4 GradientTexture::samplePixel(
 void GradientTexture::cleanup()
 {
     m_rtv.Reset();
-    m_srv.Reset();
-    m_pixel_constant_buffer.Reset();
     m_output_srv.Reset();
     m_texture_width  = 0;
     m_texture_height = 0;
@@ -130,6 +108,7 @@ void GradientTextureCache::cleanup()
     m_resources.cleanup();
     m_device.Reset();
     m_context.Reset();
+    m_current_frame = 0;
 }
 
 ID3D11ShaderResourceView* GradientTextureCache::getOrRender(
@@ -147,19 +126,20 @@ ID3D11ShaderResourceView* GradientTextureCache::getOrRender(
     const int32_t tex_h   = static_cast<int32_t>(clamped_h);
 
     auto& entry = m_textures[key];
-    if (!entry) {
-        entry = std::make_unique<GradientTexture>();
+    if (!entry.texture) {
+        entry.texture = std::make_unique<GradientTexture>();
     }
+    entry.last_used_frame = m_current_frame;
 
-    if (!entry->ensureSize(m_device, tex_w, tex_h)) {
+    if (!entry.texture->ensureSize(m_device, tex_w, tex_h)) {
         return nullptr;
     }
 
-    if (force_redraw || entry->needsRedraw(gradient, tex_w, tex_h)) {
-        entry->render(m_context, m_resources, gradient, clamped_w, clamped_h);
+    if (force_redraw || entry.texture->needsRedraw(gradient, tex_w, tex_h)) {
+        entry.texture->render(m_context, m_resources, gradient, clamped_w, clamped_h);
     }
 
-    return entry->getOutputSrv();
+    return entry.texture->getOutputSrv();
 }
 
 gradient::Color4 GradientTextureCache::samplePixel(const std::string& key, int32_t x, int32_t y) const
@@ -172,7 +152,15 @@ gradient::Color4 GradientTextureCache::samplePixel(const std::string& key, int32
 const GradientTexture* GradientTextureCache::find(const std::string& key) const
 {
     auto it = m_textures.find(key);
-    return (it != m_textures.end()) ? it->second.get() : nullptr;
+    return (it != m_textures.end()) ? it->second.texture.get() : nullptr;
+}
+
+void GradientTextureCache::endFrame()
+{
+    ++m_current_frame;
+    std::erase_if(m_textures, [this](const auto& kv) {
+        return (m_current_frame - kv.second.last_used_frame) > MAX_UNUSED_FRAMES;
+    });
 }
 
 }  // namespace rendering

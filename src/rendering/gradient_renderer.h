@@ -50,12 +50,12 @@ public:
     };
 
     struct RenderResources {
-        Microsoft::WRL::ComPtr<ID3D11VertexShader> vertex_shader = nullptr;
-        Microsoft::WRL::ComPtr<ID3D11Buffer> vertex_buffer       = nullptr;
-        Microsoft::WRL::ComPtr<ID3D11InputLayout> input_layout   = nullptr;
-        Microsoft::WRL::ComPtr<ID3D11PixelShader> pixel_shader   = nullptr;
-        Microsoft::WRL::ComPtr<ID3D11SamplerState> sampler_state = nullptr;
-        Microsoft::WRL::ComPtr<ID3D11BlendState> blend_state     = nullptr;
+        Microsoft::WRL::ComPtr<ID3D11VertexShader> vertex_shader   = nullptr;
+        Microsoft::WRL::ComPtr<ID3D11Buffer> vertex_buffer         = nullptr;
+        Microsoft::WRL::ComPtr<ID3D11InputLayout> input_layout     = nullptr;
+        Microsoft::WRL::ComPtr<ID3D11PixelShader> pixel_shader     = nullptr;
+        Microsoft::WRL::ComPtr<ID3D11Buffer> pixel_constant_buffer = nullptr;
+        Microsoft::WRL::ComPtr<ID3D11BlendState> blend_state       = nullptr;
 
         void cleanup();
     };
@@ -72,11 +72,10 @@ public:
         float display_width,
         float display_height);
 
-    static std::expected<std::monostate, std::string> createSolidColorTexture(
+    static std::expected<std::monostate, std::string> createRenderTargetTexture(
         Microsoft::WRL::ComPtr<ID3D11Device> d3d_device,
         uint64_t width,
         uint64_t height,
-        const uint32_t color[4],
         ID3D11RenderTargetView** out_rtv,
         ID3D11ShaderResourceView** out_srv);
 
@@ -92,12 +91,10 @@ public:
     static void runOffscreenRendering(
         Microsoft::WRL::ComPtr<ID3D11DeviceContext> d3d_device_context,
         const RenderResources& resources,
-        ID3D11Buffer* pixel_constant_buffer,
         const PixelConstantBuffer* buffer_values,
         uint32_t width,
         uint32_t height,
-        ID3D11RenderTargetView* rtv,
-        ID3D11ShaderResourceView* srv);
+        ID3D11RenderTargetView* rtv);
 
     static std::expected<gradient::Color4, std::string> readPixelColorFromTexture2D(
         Microsoft::WRL::ComPtr<ID3D11Device> d3d_device,
@@ -130,10 +127,6 @@ private:
     static std::expected<std::monostate, std::string> createBlendState(
         Microsoft::WRL::ComPtr<ID3D11Device> d3d_device,
         ID3D11BlendState** out_blend_state);
-
-    static std::expected<std::monostate, std::string> createSamplerState(
-        Microsoft::WRL::ComPtr<ID3D11Device> d3d_device,
-        ID3D11SamplerState** out_sampler_state);
 };
 
 }  // namespace rendering

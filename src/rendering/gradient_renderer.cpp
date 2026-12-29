@@ -56,7 +56,7 @@ void GradientRenderer::RenderResources::cleanup()
     vertex_buffer.Reset();
     input_layout.Reset();
     pixel_shader.Reset();
-    sampler_state.Reset();
+    pixel_constant_buffer.Reset();
     blend_state.Reset();
 }
 
@@ -94,8 +94,8 @@ bool GradientRenderer::init(
         }
     }
 
-    if (!resources.sampler_state) {
-        auto result = createSamplerState(d3d_device, resources.sampler_state.ReleaseAndGetAddressOf());
+    if (!resources.pixel_constant_buffer) {
+        auto result = initPixelConstantBuffer(d3d_device, resources.pixel_constant_buffer);
         if (!result) {
             ::OutputDebugStringA(result.error().c_str());
             return false;
@@ -161,11 +161,10 @@ GradientRenderer::PixelConstantBuffer GradientRenderer::buildConstantBuffer(
     return buffer_values;
 }
 
-std::expected<std::monostate, std::string> GradientRenderer::createSolidColorTexture(
+std::expected<std::monostate, std::string> GradientRenderer::createRenderTargetTexture(
     Microsoft::WRL::ComPtr<ID3D11Device> d3d_device,
     uint64_t width,
     uint64_t height,
-    const uint32_t color[4],
     ID3D11RenderTargetView** out_rtv,
     ID3D11ShaderResourceView** out_srv)
 {
@@ -184,24 +183,8 @@ std::expected<std::monostate, std::string> GradientRenderer::createSolidColorTex
     desc.BindFlags        = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
     desc.CPUAccessFlags   = 0;
 
-    std::vector<BYTE> pixels(static_cast<size_t>(width * height * 4));
-    for (UINT y = 0; y < height; ++y) {
-        for (UINT x = 0; x < width; ++x) {
-            size_t index      = static_cast<size_t>((y * width + x) * 4);
-            pixels[index + 0] = static_cast<BYTE>(color[0]);
-            pixels[index + 1] = static_cast<BYTE>(color[1]);
-            pixels[index + 2] = static_cast<BYTE>(color[2]);
-            pixels[index + 3] = static_cast<BYTE>(color[3]);
-        }
-    }
-
-    D3D11_SUBRESOURCE_DATA sub_resource{};
-    sub_resource.pSysMem          = pixels.data();
-    sub_resource.SysMemPitch      = static_cast<UINT>(width * 4);
-    sub_resource.SysMemSlicePitch = 0;
-
     ID3D11Texture2D* p_texture = nullptr;
-    HRESULT hr                 = d3d_device->CreateTexture2D(&desc, &sub_resource, &p_texture);
+    HRESULT hr                 = d3d_device->CreateTexture2D(&desc, nullptr, &p_texture);
     if (FAILED(hr)) {
         return std::unexpected{"Failed create texture."};
     }
@@ -222,6 +205,10 @@ std::expected<std::monostate, std::string> GradientRenderer::createSolidColorTex
         srv_desc.Texture2D.MostDetailedMip = 0;
         hr                                 = d3d_device->CreateShaderResourceView(p_texture, &srv_desc, out_srv);
         if (FAILED(hr)) {
+            if (out_rtv && *out_rtv) {
+                (*out_rtv)->Release();
+                *out_rtv = nullptr;
+            }
             p_texture->Release();
             return std::unexpected{"Failed create shader resource view."};
         }
@@ -363,35 +350,13 @@ std::expected<std::monostate, std::string> GradientRenderer::createBlendState(
     return std::monostate{};
 }
 
-std::expected<std::monostate, std::string> GradientRenderer::createSamplerState(
-    Microsoft::WRL::ComPtr<ID3D11Device> d3d_device,
-    ID3D11SamplerState** out_sampler_state)
-{
-    D3D11_SAMPLER_DESC desc{};
-    desc.Filter         = D3D11_FILTER_MIN_MAG_MIP_POINT;
-    desc.AddressU       = D3D11_TEXTURE_ADDRESS_WRAP;
-    desc.AddressV       = D3D11_TEXTURE_ADDRESS_WRAP;
-    desc.AddressW       = D3D11_TEXTURE_ADDRESS_WRAP;
-    desc.ComparisonFunc = D3D11_COMPARISON_NEVER;
-    desc.MinLOD         = 0;
-    desc.MaxLOD         = D3D11_FLOAT32_MAX;
-
-    HRESULT hr = d3d_device->CreateSamplerState(&desc, out_sampler_state);
-    if (FAILED(hr)) {
-        return std::unexpected{"create sampler state error"};
-    }
-    return std::monostate{};
-}
-
 void GradientRenderer::runOffscreenRendering(
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> d3d_device_context,
     const RenderResources& resources,
-    ID3D11Buffer* pixel_constant_buffer,
     const PixelConstantBuffer* buffer_values,
     uint32_t width,
     uint32_t height,
-    ID3D11RenderTargetView* rtv,
-    ID3D11ShaderResourceView* srv)
+    ID3D11RenderTargetView* rtv)
 {
     if (!rtv) return;
 
@@ -409,7 +374,7 @@ void GradientRenderer::runOffscreenRendering(
     d3d_device_context->RSSetViewports(1, &vp);
 
     if (buffer_values) {
-        auto result = updatePixelConstantBuffer(d3d_device_context, pixel_constant_buffer, buffer_values);
+        auto result = updatePixelConstantBuffer(d3d_device_context, resources.pixel_constant_buffer.Get(), buffer_values);
         if (!result) {
             ::OutputDebugStringA(result.error().c_str());
         }
@@ -417,10 +382,6 @@ void GradientRenderer::runOffscreenRendering(
 
     d3d_device_context->VSSetShader(resources.vertex_shader.Get(), nullptr, 0);
     d3d_device_context->PSSetShader(resources.pixel_shader.Get(), nullptr, 0);
-
-    ID3D11ShaderResourceView* srvs[] = {srv};
-    d3d_device_context->PSSetShaderResources(0, 1, srvs);
-    d3d_device_context->PSSetSamplers(0, 1, resources.sampler_state.GetAddressOf());
 
     if (resources.blend_state) {
         d3d_device_context->OMSetBlendState(resources.blend_state.Get(), nullptr, 0xFFFFFFFF);
@@ -433,9 +394,6 @@ void GradientRenderer::runOffscreenRendering(
     d3d_device_context->IASetVertexBuffers(0, 1, resources.vertex_buffer.GetAddressOf(), &stride, &offset);
     d3d_device_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     d3d_device_context->Draw(6, 0);
-
-    ID3D11ShaderResourceView* null_srv[1] = {nullptr};
-    d3d_device_context->PSSetShaderResources(0, 1, null_srv);
 }
 
 std::expected<gradient::Color4, std::string> GradientRenderer::readPixelColorFromTexture2D(

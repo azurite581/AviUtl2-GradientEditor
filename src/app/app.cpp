@@ -349,6 +349,7 @@ void App::renderFrame()
 
     HRESULT hr = m_d3d_manager.getSwapChain()->Present(1, 0);
     m_d3d_manager.setSwapChainOccluded(hr == DXGI_STATUS_OCCLUDED);
+    m_texture_cache.endFrame();
 
     s_in_render = false;
 }

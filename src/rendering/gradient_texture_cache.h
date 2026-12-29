@@ -52,8 +52,6 @@ private:
     gradient::Gradient m_last_gradient;
 
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_rtv          = nullptr;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_srv        = nullptr;
-    Microsoft::WRL::ComPtr<ID3D11Buffer> m_pixel_constant_buffer  = nullptr;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_output_srv = nullptr;
 };
 
@@ -81,12 +79,21 @@ public:
 
     [[nodiscard]] gradient::Color4 samplePixel(const std::string& key, int32_t x, int32_t y) const;
     [[nodiscard]] const GradientTexture* find(const std::string& key) const;
+    void endFrame();
 
 private:
+    static constexpr uint64_t MAX_UNUSED_FRAMES = 60;
+
+    struct CacheEntry {
+        std::unique_ptr<GradientTexture> texture;
+        uint64_t last_used_frame = 0;
+    };
+
     Microsoft::WRL::ComPtr<ID3D11Device> m_device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> m_context;
     GradientRenderer::RenderResources m_resources;
-    std::unordered_map<std::string, std::unique_ptr<GradientTexture>> m_textures;
+    std::unordered_map<std::string, CacheEntry> m_textures;
+    uint64_t m_current_frame = 0;
 };
 
 }  // namespace rendering
