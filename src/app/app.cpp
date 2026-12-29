@@ -74,16 +74,22 @@ void App::setEditHandle(EDIT_HANDLE* handle)
     }
 }
 
+void App::notifyHostRegistered()
+{
+    m_host_registered.store(true, std::memory_order_release);
+    if (HWND hwnd = m_window_manager.getWindowHandle()) {
+        ::PostMessageW(hwnd, WM_APP_INIT_GUI, 0, 0);
+    }
+}
+
 void App::onChangeFocusObject()
 {
-    if (m_main_view) {
-        m_main_view->onChangeFocusObject();
-    }
+    m_pending_focus_change.store(true, std::memory_order_release);
 }
 
 void App::onProjectLoaded()
 {
-    m_project_loaded.store(true);
+    m_project_loaded.store(true, std::memory_order_release);
 }
 
 void App::startGuiThread(std::promise<HWND>&& hwnd_promise)
@@ -118,23 +124,14 @@ void App::setupFonts()
     io.Fonts->AddFontFromMemoryCompressedTTF(icon_font.data, static_cast<int>(icon_font.size), icon_size, &config2);
 }
 
-void App::run(std::promise<HWND>&& hwnd_promise)
+bool App::initializeGui(HWND hwnd)
 {
     ImGui_ImplWin32_EnableDpiAwareness();
     const float main_scale = ImGui_ImplWin32_GetDpiScaleForMonitor(::MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY));
 
-    if (!m_window_manager.createPluginWindow(WINDOW_NAME, main_scale, wnd_proc)) {
-        hwnd_promise.set_exception(std::make_exception_ptr(std::runtime_error("Failed to create window")));
-        return;
-    }
-
-    HWND hwnd = m_window_manager.getWindowHandle();
-    hwnd_promise.set_value(hwnd);
-
     if (!m_d3d_manager.initialize(hwnd)) {
         m_d3d_manager.cleanup();
-        m_window_manager.unregisterClass();
-        return;
+        return false;
     }
 
     IMGUI_CHECKVERSION();
@@ -173,9 +170,6 @@ void App::run(std::promise<HWND>&& hwnd_promise)
 
     m_texture_cache.initialize(m_d3d_manager.getDevice(), m_d3d_manager.getDeviceContext());
 
-    ::ShowWindow(hwnd, SW_SHOWDEFAULT);
-    ::UpdateWindow(hwnd);
-
     ui::UiContext ui_ctx{
         .edit_handle    = m_edit_handle,
         .host_hwnd      = m_host_app_hwnd,
@@ -196,26 +190,93 @@ void App::run(std::promise<HWND>&& hwnd_promise)
         renderFrame();
     };
 
+    ::InvalidateRect(hwnd, nullptr, FALSE);
+    return true;
+}
+
+void App::shutdownGui()
+{
+    if (!m_gui_initialized) {
+        return;
+    }
+
+    if (m_main_view) {
+        const auto visible     = m_main_view->getWindowVisibility();
+        m_settings.preset_tab  = static_cast<uint32_t>(visible.preset_window);
+        m_settings.history_tab = static_cast<uint32_t>(visible.history_window);
+
+        writeSettings();
+        m_main_view->saveStateOnExit();
+    }
+
+    m_render = nullptr;
+    m_main_view.reset();
+    m_texture_cache.cleanup();
+
+    ImGui_ImplDX11_Shutdown();
+    ImGui_ImplWin32_Shutdown();
+    ImGui::DestroyContext();
+
+    m_d3d_manager.cleanup();
+    m_gui_initialized = false;
+}
+
+void App::run(std::promise<HWND>&& hwnd_promise)
+{
+    // register_window_client() による同期メッセージを即座に処理できるよう、
+    // ウィンドウ作成直後に HWND を返してメッセージループへ入る
+    if (!m_window_manager.createPluginWindow(WINDOW_NAME, 1.0f, wnd_proc)) {
+        hwnd_promise.set_exception(std::make_exception_ptr(std::runtime_error("Failed to create window")));
+        return;
+    }
+
+    HWND hwnd = m_window_manager.getWindowHandle();
+    hwnd_promise.set_value(hwnd);
+
     bool done = false;
     while (!done) {
-        idleBySleeping(m_idling);
-        bool had_message = false;
+        if (m_gui_initialized) {
+            idleBySleeping(m_idling);
+        } else if (!m_host_registered.load(std::memory_order_acquire)) {
+            ::MsgWaitForMultipleObjectsEx(0, nullptr, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        }
 
+        bool had_message = false;
         MSG msg{};
         while (::PeekMessageW(&msg, nullptr, 0U, 0U, PM_REMOVE)) {
             had_message = true;
-            ::TranslateMessage(&msg);
-            ::DispatchMessageW(&msg);
             if (msg.message == WM_QUIT) {
                 done = true;
+                break;
             }
+            ::TranslateMessage(&msg);
+            ::DispatchMessageW(&msg);
         }
         if (done) break;
+
+        if (!m_gui_initialized) {
+            if (m_host_registered.load(std::memory_order_acquire)) {
+                if (!initializeGui(hwnd)) {
+                    break;
+                }
+                m_gui_initialized     = true;
+                m_idling.boost_frames = 3;
+            } else {
+                continue;
+            }
+        }
+
         if (had_message) m_idling.boost_frames = 3;
 
-        m_is_window_visible = (::IsWindowVisible(m_window_manager.getWindowHandle()) != 0);
+        if (m_pending_focus_change.exchange(false, std::memory_order_acq_rel) && m_main_view) {
+            m_main_view->onChangeFocusObject();
+        }
+
+        m_is_window_visible = (::IsWindowVisible(hwnd) != 0);
         renderFrame();
     }
+
+    shutdownGui();
 }
 
 void App::renderFrame()
@@ -294,29 +355,9 @@ void App::renderFrame()
 
 void App::cleanup()
 {
-    HWND hwnd = m_window_manager.getWindowHandle();
-    if (hwnd) {
+    if (HWND hwnd = m_window_manager.getWindowHandle()) {
         ::PostMessageW(hwnd, WM_QUIT, 0, 0);
     }
-
-    if (m_main_view) {
-        const auto visible     = m_main_view->getWindowVisibility();
-        m_settings.preset_tab  = static_cast<uint32_t>(visible.preset_window);
-        m_settings.history_tab = static_cast<uint32_t>(visible.history_window);
-
-        writeSettings();
-        m_main_view->saveStateOnExit();
-    }
-
-    m_render = nullptr;
-    m_main_view.reset();
-    m_texture_cache.cleanup();
-
-    ImGui_ImplDX11_Shutdown();
-    ImGui_ImplWin32_Shutdown();
-    ImGui::DestroyContext();
-
-    m_d3d_manager.cleanup();
 
     if (m_gui_thread.joinable()) {
         m_gui_thread.join();

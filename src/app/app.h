@@ -41,6 +41,7 @@ public:
     static constexpr const wchar_t* PLUGIN_NAME      = L"Gradient Editor";
     static constexpr const wchar_t* PLUGIN_INFO      = L"Gradient Editor v" WIDEN(PLUGIN_VERSION) L" azurite";
     static constexpr const wchar_t* PLUGIN_FILE_NAME = L"GradientEditor";
+    static constexpr UINT WM_APP_INIT_GUI            = WM_APP + 1;
 
     struct Scale {
         struct Relative {
@@ -65,6 +66,7 @@ public:
     void cleanup();
     void renderFrame();
 
+    void notifyHostRegistered();
     void onChangeFocusObject();
     void onProjectLoaded();
 
@@ -96,6 +98,8 @@ private:
     static double clockSeconds();
     static void idleBySleeping(FpsIdling& idling);
 
+    bool initializeGui(HWND hwnd);
+    void shutdownGui();
     void setupFonts();
     void readSettings();
     void writeSettings();
@@ -117,8 +121,11 @@ private:
 
     std::filesystem::path m_settings_file_path;
     AppSettings m_settings{};
-    std::atomic<bool> m_project_loaded = false;
-    bool m_is_window_visible           = false;
+    std::atomic<bool> m_project_loaded       = false;
+    std::atomic<bool> m_host_registered      = false;
+    std::atomic<bool> m_pending_focus_change = false;
+    bool m_gui_initialized                   = false;
+    bool m_is_window_visible                 = false;
     FpsIdling m_idling{};
 };
 

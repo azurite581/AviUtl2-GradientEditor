@@ -13,11 +13,16 @@ bool D3DManager::initialize(HWND hwnd)
 
 bool D3DManager::createDeviceD3D(HWND hwnd)
 {
+    RECT rc{};
+    ::GetClientRect(hwnd, &rc);
+    const UINT client_w = (rc.right > rc.left) ? static_cast<UINT>(rc.right - rc.left) : 1u;
+    const UINT client_h = (rc.bottom > rc.top) ? static_cast<UINT>(rc.bottom - rc.top) : 1u;
+
     DXGI_SWAP_CHAIN_DESC sd;
     ZeroMemory(&sd, sizeof(sd));
     sd.BufferCount                        = 2;
-    sd.BufferDesc.Width                   = 0;
-    sd.BufferDesc.Height                  = 0;
+    sd.BufferDesc.Width                   = client_w;
+    sd.BufferDesc.Height                  = client_h;
     sd.BufferDesc.Format                  = DXGI_FORMAT_R8G8B8A8_UNORM;
     sd.BufferDesc.RefreshRate.Numerator   = 60;
     sd.BufferDesc.RefreshRate.Denominator = 1;

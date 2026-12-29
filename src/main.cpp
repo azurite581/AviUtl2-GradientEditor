@@ -22,7 +22,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg
 //---------------------------------------------------------------------
 LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 {
-    if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam)) {
+    if (ImGui::GetCurrentContext() != nullptr && ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam)) {
         return true;
     }
     switch (msg) {
@@ -111,4 +111,6 @@ EXTERN_C __declspec(dllexport) void RegisterPlugin(HOST_APP_TABLE* host)
     host->register_event_listener(EVENT_TYPE::CHANGE_FOCUS_OBJECT, &app::g_app, [](void* param) {
         reinterpret_cast<app::App*>(param)->onChangeFocusObject();
     });
+
+    app::g_app.notifyHostRegistered();
 }
