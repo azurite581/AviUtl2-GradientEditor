@@ -58,6 +58,8 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 //---------------------------------------------------------------------
 // AviUtl2 Plugin エクスポート関数
 //---------------------------------------------------------------------
+constexpr DWORD REQUIRED_AVIUTL2_VERSION = 2005000;
+
 COMMON_PLUGIN_TABLE common_plugin_table = {
     .name        = app::App::PLUGIN_NAME,
     .information = app::App::PLUGIN_INFO,
@@ -65,7 +67,7 @@ COMMON_PLUGIN_TABLE common_plugin_table = {
 
 EXTERN_C __declspec(dllexport) DWORD RequiredVersion()
 {
-    return 2003600;
+    return REQUIRED_AVIUTL2_VERSION;
 }
 
 EXTERN_C __declspec(dllexport) void InitializeLogger(LOG_HANDLE* handle)
@@ -81,7 +83,7 @@ EXTERN_C __declspec(dllexport) void InitializeConfig(CONFIG_HANDLE* handle)
 EXTERN_C __declspec(dllexport) bool InitializePlugin(DWORD version)
 {
     app::g_app.setVersion(version);
-    return version >= 2005000;
+    return version >= REQUIRED_AVIUTL2_VERSION;
 }
 
 EXTERN_C __declspec(dllexport) void UninitializePlugin()
