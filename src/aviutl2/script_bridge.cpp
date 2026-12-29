@@ -285,7 +285,7 @@ bool ScriptBridge::loadFromFocusObject(EDIT_HANDLE* edit_handle,
     if (!edit_handle) return false;
     bool loaded          = false;
     const auto full_name = getEffectFullName(effect_name_index);
-    plugin_utils::callSection(edit_handle->call_edit_section_param, [&](EDIT_SECTION* edit) {
+    plugin_utils::callSection(edit_handle->call_read_section_param, [&](EDIT_SECTION* edit) {
         OBJECT_HANDLE object_handle = edit->get_focus_object();
         if (!object_handle) return;
 
@@ -381,7 +381,7 @@ int32_t ScriptBridge::countFocusObjectEffect(EDIT_HANDLE* edit_handle, uint32_t 
     if (!edit_handle) return 0;
     int32_t count        = 0;
     const auto full_name = getEffectFullName(effect_name_index);
-    plugin_utils::callSection(edit_handle->call_edit_section_param, [&](EDIT_SECTION* edit) {
+    plugin_utils::callSection(edit_handle->call_read_section_param, [&](EDIT_SECTION* edit) {
         if (auto obj = edit->get_focus_object()) {
             count = edit->count_object_effect(obj, full_name.c_str());
         }
@@ -393,7 +393,7 @@ std::optional<OBJECT_LAYER_FRAME> ScriptBridge::getFocusObjectLayerFrame(EDIT_HA
 {
     if (!edit_handle) return std::nullopt;
     std::optional<OBJECT_LAYER_FRAME> res;
-    plugin_utils::callSection(edit_handle->call_edit_section_param, [&](EDIT_SECTION* edit) {
+    plugin_utils::callSection(edit_handle->call_read_section_param, [&](EDIT_SECTION* edit) {
         if (auto obj = edit->get_focus_object()) {
             res = edit->get_object_layer_frame(obj);
         }
