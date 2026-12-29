@@ -44,13 +44,15 @@ private:
     };
 
     [[nodiscard]] std::pair<ImVec2, ImVec2> calcDrawPos(float pos_norm, float width) const;
-    [[nodiscard]] std::pair<HitKind, int64_t> hitTest(const ImVec2& mouse_pos) const;
+    [[nodiscard]] std::pair<HitKind, int64_t> hitTest(const ImVec2& mouse_pos,
+                                                      int64_t preferred_marker_id   = -1,
+                                                      int64_t preferred_midpoint_id = -1) const;
     [[nodiscard]] float mousePosToNormX(const ImVec2& mouse_pos) const;
 
     void drawSingleMarker(int64_t id, const ImVec2& rect_p0, const ImVec2& rect_p1, const ImVec4& rect_color) const;
-    void highlightSingleMarker(const ImVec2& rect_p0, const ImVec2& rect_p1) const;
+    void highlightSingleMarker(const ImVec2& rect_p0, const ImVec2& rect_p1, const ImVec4& color, float thickness = 2.0f) const;
     void drawSingleMidpoint(const ImVec2& rect_p0, const ImVec2& rect_p1) const;
-    void highlightSingleMidpoint(const ImVec2& rect_p0, const ImVec2& rect_p1) const;
+    void highlightSingleMidpoint(const ImVec2& rect_p0, const ImVec2& rect_p1, const ImVec4& color) const;
 
     ImVec2 m_gradient_p0{};
     ImVec2 m_gradient_p1{};
@@ -64,13 +66,18 @@ private:
 
     ImVec4 m_inner_border_color{0.0f, 0.0f, 0.0f, 1.0f};
     ImVec4 m_outer_border_color{1.0f, 1.0f, 1.0f, 1.0f};
+    ImVec4 m_hover_border_color{1.0f, 1.0f, 1.0f, 0.6f};
     ImVec4 m_arrow_color{204.0f / 255.0f, 204.0f / 255.0f, 204.0f / 255.0f, 1.0f};
     ImVec4 m_midpoint_color{1.0f, 1.0f, 1.0f, 1.0f};
+    ImVec4 m_hover_midpoint_color{1.0f, 1.0f, 1.0f, 0.5f};
 
-    bool m_io_enable            = true;
-    bool m_is_upward            = true;
-    uint32_t m_max_marker_count = gradient::MAX_MARKER_COUNT;
-    HitKind m_active_hit        = HitKind::Outside;
+    bool m_io_enable               = true;
+    bool m_is_upward               = true;
+    bool m_show_midpoints          = true;
+    uint32_t m_max_marker_count    = gradient::MAX_MARKER_COUNT;
+    HitKind m_active_hit           = HitKind::Outside;
+    int64_t m_last_selected_marker = -1;
+    int64_t m_last_selected_mid    = -1;
 
     std::vector<CachedRects> m_cached_rects;
 };
