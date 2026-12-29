@@ -191,7 +191,7 @@ void PresetWindow::renderCategoryEditorPopup(gradient::PresetStore& store)
             const std::string label = std::string(ICON_MS_DRAG_INDICATOR) + " " + ICON_MS_FOLDER + " " + m_categories[static_cast<size_t>(j)];
             if (!filter.PassFilter(label.c_str())) continue;
 
-            ImGui::Selectable(label.c_str(), selected_index == j, ImGuiSelectableFlags_DontClosePopups);
+            ImGui::Selectable(label.c_str(), selected_index == j, ImGuiSelectableFlags_NoAutoClosePopups);
 
             if (ImGui::IsItemActive() && !ImGui::IsItemHovered()) {
                 const int32_t j_next = j + (ImGui::GetMouseDragDelta(0).y < 0.0f ? -1 : 1);
@@ -735,7 +735,7 @@ void PresetWindow::renderMovePresetCategoryPopup(gradient::PresetStore& store, u
         const std::string label = std::string(ICON_MS_FOLDER) + " " + category;
         if (!filter.PassFilter(label.c_str())) continue;
 
-        if (ImGui::Selectable(label.c_str(), false, ImGuiSelectableFlags_DontClosePopups)) {
+        if (ImGui::Selectable(label.c_str(), false, ImGuiSelectableFlags_NoAutoClosePopups)) {
             if (auto r = store.changePresetCategory(preset_index, category); !r && m_ctx.logger) {
                 m_ctx.logger->error("{}", r.error());
             } else {
