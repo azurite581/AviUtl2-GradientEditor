@@ -6,7 +6,7 @@ namespace ui {
 
 void applyAviutl2Theme(const aviutl2::ConfigService& config)
 {
-    auto& style      = ImGui::GetStyle();
+    auto& style = ImGui::GetStyle();
     constexpr struct {
         ImGuiCol color;
         const char* key;
