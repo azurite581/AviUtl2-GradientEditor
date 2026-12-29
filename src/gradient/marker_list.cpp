@@ -330,20 +330,20 @@ void MarkerList::distributeMarkersEvenly()
 {
     const auto count = std::ssize(m_markers);
     if (count < 2) return;
-    for (const auto& [i, marker] : m_markers | std::views::enumerate) {
-        moveMarker(marker.id, static_cast<float>(i) / static_cast<float>(count - 1));
+
+    sortMarkersByPos();
+    for (int64_t i = 0; i < count; ++i) {
+        m_markers[static_cast<size_t>(i)].pos = static_cast<float>(i) / static_cast<float>(count - 1);
     }
+    updateMidpointsPos();
 }
 
 void MarkerList::distributeMarkersAndMidpointsEvenly()
 {
+    if (std::ssize(m_markers) < 2) return;
+
     distributeMarkersEvenly();
-    const auto count = std::ssize(m_markers);
-    for (const auto& [i, marker] : m_markers | std::views::enumerate) {
-        if (i < count - 1) {
-            moveMidpoint(marker.id, static_cast<float>(i + 1) / static_cast<float>(count));
-        }
-    }
+    resetMidpoints();
 }
 
 void MarkerList::changeMarkerCount(uint32_t marker_count)
