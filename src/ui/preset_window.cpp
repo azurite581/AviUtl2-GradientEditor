@@ -663,9 +663,17 @@ std::optional<gradient::Gradient> PresetWindow::renderPresetList(gradient::Prese
         if (ImGui::BeginDragDropTarget()) {
             if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("GRADIENT_PRESET")) {
                 IM_ASSERT(payload->DataSize == sizeof(uint32_t));
+                const uint32_t target_index  = static_cast<uint32_t>(i);
                 const uint32_t payload_index = *static_cast<const uint32_t*>(payload->Data);
-                if (auto r = store.swapPreset(static_cast<uint32_t>(i), payload_index); !r && m_ctx.logger) {
-                    m_ctx.logger->error("{}", r.error());
+                if (target_index != payload_index && payload_index < presets.size()) {
+                    if (auto r = store.swapPreset(target_index, payload_index); !r && m_ctx.logger) {
+                        m_ctx.logger->error("{}", r.error());
+                    }
+                    if (m_selected_preset_index == static_cast<int32_t>(target_index)) {
+                        m_selected_preset_index = static_cast<int32_t>(payload_index);
+                    } else if (m_selected_preset_index == static_cast<int32_t>(payload_index)) {
+                        m_selected_preset_index = static_cast<int32_t>(target_index);
+                    }
                 }
             }
             ImGui::EndDragDropTarget();
