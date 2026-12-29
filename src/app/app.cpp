@@ -277,6 +277,7 @@ void App::run(std::promise<HWND>&& hwnd_promise)
     }
 
     shutdownGui();
+    m_window_manager.destroyPluginWindow();
 }
 
 void App::renderFrame()
