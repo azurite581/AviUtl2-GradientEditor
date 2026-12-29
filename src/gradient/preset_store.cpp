@@ -279,12 +279,12 @@ Gradient PresetStore::presetToGradient(const GradientPreset& preset)
     }
 
     gradient.color_markers.resetMarkers(color_markers);
-    gradient.blur_width  = preset.color_blur_width;
-    gradient.color_space = preset.color_space;
-    gradient.interp_dir  = preset.interpolation_path;
+    gradient.blur_width  = std::clamp(preset.color_blur_width, 0.0f, 1.0f);
+    gradient.color_space = std::clamp(preset.color_space, 0, static_cast<int32_t>(COLOR_SPACE_NAMES.size()) - 1);
+    gradient.interp_dir  = std::clamp(preset.interpolation_path, 0, static_cast<int32_t>(INTERP_DIR_NAMES.size()) - 1);
 
     gradient.alpha_markers.resetMarkers(alpha_markers);
-    gradient.alpha_blur_width = preset.alpha_blur_width;
+    gradient.alpha_blur_width = std::clamp(preset.alpha_blur_width, 0.0f, 1.0f);
 
     return gradient;
 }

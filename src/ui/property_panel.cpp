@@ -1,5 +1,7 @@
 #include "ui/property_panel.h"
 
+#include <algorithm>
+
 #include "gradient/gradient_types.h"
 #include "imgui.h"
 #include "ui/widgets/imgui_utils.h"
@@ -90,7 +92,8 @@ PropertyPanelResult renderColorProperties(gradient::Gradient& grad, const aviutl
         }
 
         ImGui::SetNextItemWidth(width);
-        const auto cs_index = static_cast<size_t>(grad.color_space);
+        const auto cs_index = static_cast<size_t>(
+            std::clamp(grad.color_space, 0, static_cast<int32_t>(gradient::COLOR_SPACE_NAMES.size()) - 1));
         if (ImGui::BeginCombo("##color_space", gradient::COLOR_SPACE_NAMES[cs_index])) {
             for (size_t i = 0; i < gradient::COLOR_SPACE_NAMES.size(); ++i) {
                 if (ImGui::Selectable(gradient::COLOR_SPACE_NAMES[i], cs_index == i)) {
@@ -102,7 +105,8 @@ PropertyPanelResult renderColorProperties(gradient::Gradient& grad, const aviutl
         }
 
         ImGui::SetNextItemWidth(width);
-        const auto id_index = static_cast<size_t>(grad.interp_dir);
+        const auto id_index = static_cast<size_t>(
+            std::clamp(grad.interp_dir, 0, static_cast<int32_t>(gradient::INTERP_DIR_NAMES.size()) - 1));
         const std::string cur_interp_label =
             config.tr(str_conv::multiByteToWideChar(gradient::INTERP_DIR_NAMES[id_index]));
         if (ImGui::BeginCombo("##interp_dir", cur_interp_label.c_str())) {

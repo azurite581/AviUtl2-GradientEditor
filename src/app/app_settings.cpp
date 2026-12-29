@@ -16,10 +16,10 @@
 namespace app {
 namespace {
 
-uint32_t getConfigInt(const std::filesystem::path& file_path, const char* section_name, const char* key_name, uint32_t def)
+uint32_t getConfigInt(const std::filesystem::path& file_path, const wchar_t* section_name, const wchar_t* key_name, uint32_t def)
 {
     if (file_path.empty()) return def;
-    return ::GetPrivateProfileIntA(section_name, key_name, def, file_path.string().c_str());
+    return ::GetPrivateProfileIntW(section_name, key_name, static_cast<INT>(def), file_path.c_str());
 }
 
 }  // namespace
@@ -28,9 +28,9 @@ LoadedSettings loadSettingsFromFile(const std::filesystem::path& file_path)
 {
     LoadedSettings loaded{};
 
-    loaded.settings.ui_scale    = std::clamp(getConfigInt(file_path, "settings", "ui_scale", 100), 50u, 400u);
-    loaded.settings.preset_tab  = std::clamp(getConfigInt(file_path, "settings", "preset_tab", 0), 0u, 1u);
-    loaded.settings.history_tab = std::clamp(getConfigInt(file_path, "settings", "history_tab", 0), 0u, 1u);
+    loaded.settings.ui_scale    = std::clamp(getConfigInt(file_path, L"settings", L"ui_scale", 100), 50u, 400u);
+    loaded.settings.preset_tab  = std::clamp(getConfigInt(file_path, L"settings", L"preset_tab", 0), 0u, 1u);
+    loaded.settings.history_tab = std::clamp(getConfigInt(file_path, L"settings", L"history_tab", 0), 0u, 1u);
 
     std::ifstream ifs(file_path);
     if (!ifs) return loaded;
