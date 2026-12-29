@@ -19,7 +19,7 @@ jobs:
         submodules: recursive
 
     - name: Setup mise
-      uses: jdx/mise-action@94c60b39bc2d90ab2f9bab27f38d3cc4812c1834 # v5.1.0
+      uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
 
     # タグから 'v' を取り除いたものを変数に保存
     - name: Extract version
