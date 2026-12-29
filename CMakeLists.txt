@@ -8,17 +8,14 @@ if(NOT DEFINED PLUGIN_VERSION)
   set(PLUGIN_VERSION "0.1.0")
 endif()
 
-project(GradientEditor LANGUAGES C CXX)
+project(GradientEditor LANGUAGES C CXX RC)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(IMGUI_SOURCE ${CMAKE_SOURCE_DIR}/third_party/imgui)
 if(MSVC)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
-
-# .cpp font file generation
-include(${CMAKE_SOURCE_DIR}/src/fonts/ImGuiFontCodegen.cmake)
-imgui_font_codegen(${IMGUI_SOURCE}/misc/fonts/binary_to_compressed_c.cpp)
 
 # shader compilation
 include(${CMAKE_SOURCE_DIR}/src/shaders/CompileShaders.cmake)
@@ -27,25 +24,57 @@ add_library(compiler_flags INTERFACE)
 target_compile_features(compiler_flags INTERFACE cxx_std_${CMAKE_CXX_STANDARD})
 
 add_library(${PROJECT_NAME} SHARED
-  ${CMAKE_SOURCE_DIR}/src/core/app.cpp
-  ${CMAKE_SOURCE_DIR}/src/core/d3d_manager.cpp
-  ${CMAKE_SOURCE_DIR}/src/core/window_manager.cpp
-  ${CMAKE_SOURCE_DIR}/src/core/script_bridge.cpp
-  ${CMAKE_SOURCE_DIR}/src/fonts/material_symbols.cpp
-  ${CMAKE_SOURCE_DIR}/src/ui/main_view.cpp
-  ${CMAKE_SOURCE_DIR}/src/ui/widgets/gradient_data.cpp
-  ${CMAKE_SOURCE_DIR}/src/ui/widgets/gradient_marker.cpp
-  ${CMAKE_SOURCE_DIR}/src/ui/widgets/gradient_renderer.cpp
-  ${CMAKE_SOURCE_DIR}/src/ui/widgets/gradient_widget.cpp
-  ${CMAKE_SOURCE_DIR}/src/ui/widgets/preset_window.cpp
-  ${CMAKE_SOURCE_DIR}/src/ui/widgets/history_window.cpp
+  # Entry point & App
   ${CMAKE_SOURCE_DIR}/src/main.cpp
-  ${CMAKE_SOURCE_DIR}/src/utils/aviutl2/logger_wrapper_interface.cpp
-  ${CMAKE_SOURCE_DIR}/src/utils/aviutl2/config2_wrapper_interface.cpp
-  ${GENERATED_CPP}
+  ${CMAKE_SOURCE_DIR}/src/app/app.cpp
+  ${CMAKE_SOURCE_DIR}/src/app/app_settings.cpp
+
+  # Platform
+  ${CMAKE_SOURCE_DIR}/src/platform/d3d_manager.cpp
+  ${CMAKE_SOURCE_DIR}/src/platform/window_manager.cpp
+  ${CMAKE_SOURCE_DIR}/src/platform/file_dialog.cpp
+  ${CMAKE_SOURCE_DIR}/src/platform/font_loader.cpp
+
+  # AviUtl2 integration
+  ${CMAKE_SOURCE_DIR}/src/aviutl2/logger.cpp
+  ${CMAKE_SOURCE_DIR}/src/aviutl2/config_service.cpp
+  ${CMAKE_SOURCE_DIR}/src/aviutl2/script_bridge.cpp
+
+  # Gradient & Codecs
+  ${CMAKE_SOURCE_DIR}/src/codecs/grd_codec.cpp
+  ${CMAKE_SOURCE_DIR}/src/gradient/marker_list.cpp
+  ${CMAKE_SOURCE_DIR}/src/gradient/gradient.cpp
+  ${CMAKE_SOURCE_DIR}/src/gradient/preset_store.cpp
+  ${CMAKE_SOURCE_DIR}/src/gradient/history_store.cpp
+  ${CMAKE_SOURCE_DIR}/src/gradient/grd_converter.cpp
+
+  # Rendering
+  ${CMAKE_SOURCE_DIR}/src/rendering/gradient_renderer.cpp
+  ${CMAKE_SOURCE_DIR}/src/rendering/gradient_texture_cache.cpp
+  ${CMAKE_SOURCE_DIR}/src/rendering/svg_icon_cache.cpp
+
+  # UI
+  ${CMAKE_SOURCE_DIR}/src/ui/theme/aviutl2_theme.cpp
+  ${CMAKE_SOURCE_DIR}/src/ui/widgets/marker_track.cpp
+  ${CMAKE_SOURCE_DIR}/src/ui/widgets/gradient_editor_widget.cpp
+  ${CMAKE_SOURCE_DIR}/src/ui/popups/color_picker_popup.cpp
+  ${CMAKE_SOURCE_DIR}/src/ui/popups/about_popup.cpp
+  ${CMAKE_SOURCE_DIR}/src/ui/popups/ui_settings_popup.cpp
+  ${CMAKE_SOURCE_DIR}/src/ui/menu_bar.cpp
+  ${CMAKE_SOURCE_DIR}/src/ui/property_panel.cpp
+  ${CMAKE_SOURCE_DIR}/src/ui/preset_window.cpp
+  ${CMAKE_SOURCE_DIR}/src/ui/history_window.cpp
+  ${CMAKE_SOURCE_DIR}/src/ui/main_view.cpp
+
+  # Resources
+  ${CMAKE_SOURCE_DIR}/src/assets/icons.rc
+
+  # Compiled shader headers
   ${COMPILED_PIXEL_SHADER}
   ${COMPILED_VERTEX_SHADER}
 )
+
+add_dependencies(${PROJECT_NAME} CompileShaders)
 
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_EXTENSIONS NO)
 set_target_properties(${PROJECT_NAME} PROPERTIES SUFFIX ".aux2")
@@ -70,7 +99,7 @@ add_library(imgui STATIC
 )
 target_include_directories(imgui PUBLIC
   ${IMGUI_SOURCE}
-  ${CMAKE_SOURCE_DIR}/src  # for config/imconfg.h
+  ${CMAKE_SOURCE_DIR}/src  # for config/imconfig.h
 )
 target_compile_definitions(imgui PUBLIC
   IMGUI_USER_CONFIG="config/imconfig.h"
@@ -87,16 +116,8 @@ target_link_libraries(imgui_dx11 PUBLIC
 )
 target_link_libraries(${PROJECT_NAME} PRIVATE imgui_dx11)
 
+# Include root
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/src)
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/src/core)
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/src/fonts)
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/src/shaders)
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/src/ui)
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/src/ui/widgets)
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/src/utils/aviutl2)
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/src/utils/common)
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/src/utils/imgui)
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/src/utils/grd_codec)
 
 # AviUtl2 SDK
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/third_party/aviutl2_sdk_mirror/include)
@@ -104,17 +125,24 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/third_par
 # nlohmann json
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/third_party/json/single_include/nlohmann)
 
-# IconFont
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/third_party/IconFontCppHeaders)
+# lunasvg
+block()
+  set(BUILD_SHARED_LIBS OFF)
+  set(LUNASVG_BUILD_EXAMPLES OFF)
+  set(LUNASVG_DISABLE_EXTERNAL_RESOURCES ON)
+  set(LUNASVG_DISABLE_LOAD_SYSTEM_FONTS ON)
+  add_subdirectory(${CMAKE_SOURCE_DIR}/third_party/lunasvg EXCLUDE_FROM_ALL)
+endblock()
+target_link_libraries(${PROJECT_NAME} PRIVATE lunasvg::lunasvg)
 
 if(WIN32)
   target_compile_definitions(${PROJECT_NAME} PRIVATE
-  UNICODE
-  _UNICODE
+    UNICODE
+    _UNICODE
 
-  $<$<CONFIG:Debug>:_DEBUG>
-  $<$<CONFIG:Release>:NDEBUG>
-)
+    $<$<CONFIG:Debug>:_DEBUG>
+    $<$<CONFIG:Release>:NDEBUG>
+  )
 endif()
 
 # Compiler Options ------------------------------------------------------------------

@@ -103,3 +103,13 @@ out_doxygen
 # Shader output files
 pixel_shader.h
 vertex_shader.h
+
+/.ruler/
+
+
+# START Ruler Generated Files
+/.agent/rules/ruler.md
+/.agent/rules/ruler.md.bak
+/AGENTS.md
+/AGENTS.md.bak
+# END Ruler Generated Files

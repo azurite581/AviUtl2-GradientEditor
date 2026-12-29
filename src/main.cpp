@@ -1,38 +1,42 @@
-#include "app.h"
+#include "app/app.h"
 
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
 
-#include <fstream>
 #include <future>
-#include <thread>
 
 #include "aviutl2_sdk/config2.h"
 #include "aviutl2_sdk/logger2.h"
 #include "aviutl2_sdk/plugin2.h"
+#include "imgui.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
 //---------------------------------------------------------------------
-//	ウィンドウプロシージャ
+// ウィンドウプロシージャ
 //---------------------------------------------------------------------
 LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 {
-    if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam))
+    if (ImGui::GetCurrentContext() != nullptr && ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam)) {
         return true;
+    }
     switch (msg) {
         case WM_MOUSEACTIVATE:
-            ::SetFocus(g_app.m_window_manager.getWindowHandle());
+            ::SetFocus(app::g_app.windowManager().getWindowHandle());
             return MA_ACTIVATE;
         case WM_CONTEXTMENU:
             return 0;
         case WM_SIZE:
             if (wparam == SIZE_MINIMIZED) return 0;
-            g_app.m_d3d_manager.setResizeWidth(static_cast<UINT>(LOWORD(lparam)));
-            g_app.m_d3d_manager.setResizeHeight(static_cast<UINT>(HIWORD(lparam)));
-            if (!g_app.m_window_manager.isResizing() && g_app.m_render) {
-                g_app.m_render();
+            app::g_app.d3dManager().setResizeWidth(static_cast<UINT>(LOWORD(lparam)));
+            app::g_app.d3dManager().setResizeHeight(static_cast<UINT>(HIWORD(lparam)));
+            if (!app::g_app.windowManager().isResizing() && app::g_app.hasRenderer()) {
+                app::g_app.invokeRender();
             }
             return 0;
         case WM_SYSCOMMAND:
@@ -42,69 +46,49 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
             ::PostQuitMessage(0);
             return 0;
         case WM_ENTERSIZEMOVE:
-            g_app.m_window_manager.setResizing(true);
+            app::g_app.windowManager().setResizing(true);
             return 0;
         case WM_EXITSIZEMOVE:
-            g_app.m_window_manager.setResizing(false);
+            app::g_app.windowManager().setResizing(false);
             return 0;
     }
     return ::DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
 //---------------------------------------------------------------------
-//	GUI スレッド
+// AviUtl2 Plugin エクスポート関数
 //---------------------------------------------------------------------
-void guiThreadMain(std::promise<HWND>&& hwnd_promise)
-{
-    g_app.run(std::move(hwnd_promise));
-}
+constexpr DWORD REQUIRED_AVIUTL2_VERSION = 2005000;
 
-//---------------------------------------------------------------------
-//	AviUtl2 Plugin 関連
-//---------------------------------------------------------------------
 COMMON_PLUGIN_TABLE common_plugin_table = {
-    .name        = App::PLUGIN_NAME,
-    .information = App::PLUGIN_INFO,
+    .name        = app::App::PLUGIN_NAME,
+    .information = app::App::PLUGIN_INFO,
 };
 
 EXTERN_C __declspec(dllexport) DWORD RequiredVersion()
 {
-    return 2003600;
+    return REQUIRED_AVIUTL2_VERSION;
 }
 
 EXTERN_C __declspec(dllexport) void InitializeLogger(LOG_HANDLE* handle)
 {
-    g_app.m_log_handle = handle;
+    app::g_app.setLoggerHandle(handle);
 }
 
 EXTERN_C __declspec(dllexport) void InitializeConfig(CONFIG_HANDLE* handle)
 {
-    g_app.m_config_handle = handle;
-
-    // 設定ファイルの作成
-    std::filesystem::path settings_file_path{g_app.m_config_handle->app_data_path};
-    settings_file_path /= L"Plugin";
-    settings_file_path /= App::PLUGIN_FILE_NAME;
-    settings_file_path.replace_extension("ini");
-    g_app.m_settings_file_path = settings_file_path;
-
-    if (!std::filesystem::exists(settings_file_path)) {
-        std::ofstream ofs(settings_file_path);
-    }
+    app::g_app.setConfigHandle(handle);
 }
 
 EXTERN_C __declspec(dllexport) bool InitializePlugin(DWORD version)
 {
-    g_app.m_version = version;
-    if (version < 2005000) {
-        return false;
-    }
-    return true;
+    app::g_app.setVersion(version);
+    return version >= REQUIRED_AVIUTL2_VERSION;
 }
 
 EXTERN_C __declspec(dllexport) void UninitializePlugin()
 {
-    g_app.cleanup();
+    app::g_app.cleanup();
 }
 
 EXTERN_C __declspec(dllexport) COMMON_PLUGIN_TABLE* GetCommonPluginTable(void)
@@ -114,20 +98,21 @@ EXTERN_C __declspec(dllexport) COMMON_PLUGIN_TABLE* GetCommonPluginTable(void)
 
 EXTERN_C __declspec(dllexport) void RegisterPlugin(HOST_APP_TABLE* host)
 {
-    g_app.m_edit_handle   = host->create_edit_handle();
-    g_app.m_host_app_hwnd = g_app.m_edit_handle->get_host_app_window();
+    app::g_app.setEditHandle(host->create_edit_handle());
 
     std::promise<HWND> p;
-    auto f             = p.get_future();
-    g_app.m_gui_thread = std::thread(guiThreadMain, std::move(p));
-    HWND hwnd          = f.get();
+    auto f = p.get_future();
+    app::g_app.startGuiThread(std::move(p));
+    HWND hwnd = f.get();
 
-    host->register_window_client(g_app.m_config_handle->translate(g_app.m_config_handle, App::WINDOW_NAME), hwnd);
+    auto* cfg_handle = app::g_app.configService().handle();
+    host->register_window_client(cfg_handle->translate(cfg_handle, app::App::WINDOW_NAME), hwnd);
     host->register_project_load_handler([](PROJECT_FILE*) {
-        g_app.m_project_loaded.store(true);
+        app::g_app.onProjectLoaded();
     });
-    host->register_event_listener(EVENT_TYPE::CHANGE_FOCUS_OBJECT, &g_app, [](void* param) {
-        auto* app = reinterpret_cast<App*>(param);
-        app->m_main_view->onChangeFocusObject();
+    host->register_event_listener(EVENT_TYPE::CHANGE_FOCUS_OBJECT, &app::g_app, [](void* param) {
+        reinterpret_cast<app::App*>(param)->onChangeFocusObject();
     });
+
+    app::g_app.notifyHostRegistered();
 }

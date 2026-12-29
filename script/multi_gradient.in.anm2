@@ -51,6 +51,7 @@ local bg_alpha = 0
 ---円形ループ=4
 ---矩形ループ=5
 ---凸形ループ=6
+---円錐形=7
 local gradient_type = 0
 
 ---$track:シフト
