@@ -1,6 +1,6 @@
 #include "ui/history_window.h"
 
-#include "IconsMaterialSymbols.h"
+#include "assets/icon_resources.h"
 #include "imgui.h"
 #include "ui/widgets/gradient_editor_widget.h"
 #include "ui/widgets/imgui_utils.h"
@@ -16,7 +16,7 @@ std::optional<gradient::Gradient> HistoryWindow::render(gradient::HistoryStore& 
     const bool visible                      = ImGui::Begin((cfg.tr(L"履歴") + "###history_window").c_str(), nullptr, window_flags);
     if (visible) {
         imgui_utils::alignForWidth(ImGui::GetFrameHeight(), 1.0f);
-        if (imgui_utils::squareIconButton(ICON_MS_DELETE_HISTORY, "##delete_history")) {
+        if (imgui_utils::squareIconButton(*m_ctx.svg_icons, IDR_ICON_DELETE_HISTORY, "##delete_history")) {
             ImGui::OpenPopup((cfg.tr(L"すべての履歴を削除") + "###delete_history").c_str());
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_NoSharedDelay | ImGuiHoveredFlags_AllowWhenDisabled)) {

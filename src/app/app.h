@@ -24,6 +24,7 @@
 #include "platform/d3d_manager.h"
 #include "platform/window_manager.h"
 #include "rendering/gradient_texture_cache.h"
+#include "rendering/svg_icon_cache.h"
 #include "ui/main_view.h"
 
 #define WIDEN2(x) L##x
@@ -51,14 +52,13 @@ public:
         };
 
         struct Absolute {
-            static constexpr float DEFAULT_FONT_SIZE       = 13.0f;
-            static constexpr float ICON_FONT_GLYPHOFFSET_Y = 1.5f;
-            static constexpr float FRAME_ROUNDING          = 0.0f;
-            static constexpr float GRAB_MIN_SIZE           = 2.0f;
-            static constexpr float FRAME_BORDER_SIZE       = 1.0f;
-            static constexpr float TAB_ROUNDING            = 0.0f;
-            static constexpr float DOCKING_SEPARATOR_SIZE  = 1.0f;
-            static constexpr float SCROLLBAR_ROUNDING      = 0.0f;
+            static constexpr float DEFAULT_FONT_SIZE      = 13.0f;
+            static constexpr float FRAME_ROUNDING         = 0.0f;
+            static constexpr float GRAB_MIN_SIZE          = 2.0f;
+            static constexpr float FRAME_BORDER_SIZE      = 1.0f;
+            static constexpr float TAB_ROUNDING           = 0.0f;
+            static constexpr float DOCKING_SEPARATOR_SIZE = 1.0f;
+            static constexpr float SCROLLBAR_ROUNDING     = 0.0f;
         };
     };
 
@@ -114,6 +114,7 @@ private:
     platform::D3DManager m_d3d_manager;
     platform::WindowManager m_window_manager;
     rendering::GradientTextureCache m_texture_cache;
+    rendering::SvgIconCache m_svg_icon_cache;
     std::unique_ptr<ui::MainView> m_main_view;
 
     std::thread m_gui_thread;

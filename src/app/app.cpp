@@ -3,8 +3,6 @@
 #include <fstream>
 #include <stdexcept>
 
-#include "IconsMaterialSymbols.h"
-#include "fonts/icon_font_data.h"
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
 #include "imgui_impl_win32.h"
@@ -104,24 +102,9 @@ void App::setupFonts()
 {
     ImGuiIO& io = ImGui::GetIO();
 
-    static const ImWchar exclude_ranges[] = {static_cast<ImWchar>(ICON_MIN_MS), static_cast<ImWchar>(ICON_MAX_MS), 0};
-    ImFontConfig config1;
-    config1.GlyphExcludeRanges = exclude_ranges;
-
-    FONT_INFO* font_info  = m_config_service.getFontInfo("DefaultFamily");
-    const float icon_size = font_info ? font_info->size : Scale::Absolute::DEFAULT_FONT_SIZE;
-
     // style.conf で指定されたフォントを同サイズで読み込んでも見かけ上のサイズが一致しないため Yu Gothic Medium 固定
     // 関連: https://github.com/ocornut/imgui/issues/8822
-    io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\YuGothM.ttc", Scale::Absolute::DEFAULT_FONT_SIZE, &config1);
-
-    ImFontConfig config2;
-    config2.MergeMode        = true;
-    config2.GlyphMinAdvanceX = icon_size;
-    config2.GlyphOffset.y += Scale::Absolute::ICON_FONT_GLYPHOFFSET_Y;
-
-    const auto icon_font = fonts::getMaterialSymbolsFont();
-    io.Fonts->AddFontFromMemoryCompressedTTF(icon_font.data, static_cast<int>(icon_font.size), icon_size, &config2);
+    io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\YuGothM.ttc", Scale::Absolute::DEFAULT_FONT_SIZE);
 }
 
 bool App::initializeGui(HWND hwnd)
@@ -169,6 +152,7 @@ bool App::initializeGui(HWND hwnd)
     style.ScrollbarRounding    = Scale::Absolute::SCROLLBAR_ROUNDING;
 
     m_texture_cache.initialize(m_d3d_manager.getDevice(), m_d3d_manager.getDeviceContext());
+    m_svg_icon_cache.initialize(m_d3d_manager.getDevice());
 
     ui::UiContext ui_ctx{
         .edit_handle    = m_edit_handle,
@@ -176,6 +160,7 @@ bool App::initializeGui(HWND hwnd)
         .logger         = &m_logger,
         .config         = &m_config_service,
         .texture_cache  = &m_texture_cache,
+        .svg_icons      = &m_svg_icon_cache,
         .project_loaded = &m_project_loaded,
         .ui_scale       = &m_settings.ui_scale,
         .plugin_info    = {str_conv::wideCharToMultiByte(PLUGIN_NAME), PLUGIN_VERSION, "azurite"},
@@ -211,6 +196,7 @@ void App::shutdownGui()
 
     m_render = nullptr;
     m_main_view.reset();
+    m_svg_icon_cache.cleanup();
     m_texture_cache.cleanup();
 
     ImGui_ImplDX11_Shutdown();
@@ -351,6 +337,7 @@ void App::renderFrame()
     HRESULT hr = m_d3d_manager.getSwapChain()->Present(1, 0);
     m_d3d_manager.setSwapChainOccluded(hr == DXGI_STATUS_OCCLUDED);
     m_texture_cache.endFrame();
+    m_svg_icon_cache.endFrame();
 
     s_in_render = false;
 }

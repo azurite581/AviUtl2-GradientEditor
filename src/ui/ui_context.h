@@ -16,6 +16,7 @@
 #include "aviutl2/logger.h"
 #include "aviutl2_sdk/plugin2.h"
 #include "rendering/gradient_texture_cache.h"
+#include "rendering/svg_icon_cache.h"
 
 namespace ui {
 
@@ -32,6 +33,7 @@ struct UiContext {
     aviutl2::Logger* logger                        = nullptr;
     aviutl2::ConfigService* config                 = nullptr;
     rendering::GradientTextureCache* texture_cache = nullptr;
+    rendering::SvgIconCache* svg_icons             = nullptr;
     std::atomic<bool>* project_loaded              = nullptr;
     uint32_t* ui_scale                             = nullptr;
     PluginMetaInfo plugin_info{};

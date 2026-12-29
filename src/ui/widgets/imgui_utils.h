@@ -1,10 +1,14 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+#include <initializer_list>
 #include <string>
 
 #include "gradient/gradient_types.h"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "rendering/svg_icon_cache.h"
 
 namespace ui::imgui_utils {
 
@@ -160,22 +164,97 @@ inline bool pushToggleButton(const char* label, bool* v, ForceState* force, cons
     return pressed;
 }
 
-inline bool squareIconButton(const std::string& icon, const std::string& label)
+inline bool squareIconButton(rendering::SvgIconCache& icons, WORD icon_id, const std::string& label)
 {
-    ImGui::PushStyleVarX(ImGuiStyleVar_FramePadding, (ImGui::GetFrameHeight() - ImGui::CalcTextSize(icon.c_str()).x) * 0.5f);
-    bool f = ImGui::Button((icon + label).c_str());
-    ImGui::PopStyleVar();
-    return f;
+    const float frame_height = ImGui::GetFrameHeight();
+    const bool pressed       = ImGui::Button(label.c_str(), ImVec2(frame_height, frame_height));
+
+    const float icon_size = std::clamp(ImGui::GetFontSize(), 1.0f, (std::max)(1.0f, frame_height - 2.0f));
+    const int32_t icon_px = (std::max)(1, static_cast<int32_t>(std::lround(icon_size)));
+    if (auto* srv = icons.getOrRender(icon_id, icon_px)) {
+        const ImVec2 rect_min = ImGui::GetItemRectMin();
+        const ImVec2 rect_max = ImGui::GetItemRectMax();
+        const ImVec2 p0(std::floor((rect_min.x + rect_max.x - icon_size) * 0.5f),
+                        std::floor((rect_min.y + rect_max.y - icon_size) * 0.5f));
+        const ImVec2 p1(p0.x + icon_size, p0.y + icon_size);
+        ImGui::GetWindowDrawList()->AddImage(
+            reinterpret_cast<ImTextureID>(srv), p0, p1, ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f), ImGui::GetColorU32(ImGuiCol_Text));
+    }
+
+    return pressed;
 }
 
-inline void helpMarker(const char* icon, const char* desc)
+inline void helpMarker(rendering::SvgIconCache& icons, WORD icon_id, const char* desc)
 {
-    ImGui::TextDisabled("%s", icon);
+    const float icon_size   = (std::max)(1.0f, ImGui::GetFontSize());
+    const float line_height = ImGui::GetTextLineHeight();
+    const int32_t icon_px   = (std::max)(1, static_cast<int32_t>(std::lround(icon_size)));
+
+    ImGui::Dummy(ImVec2(icon_size, line_height));
+    if (auto* srv = icons.getOrRender(icon_id, icon_px)) {
+        const ImVec2 rect_min = ImGui::GetItemRectMin();
+        const ImVec2 rect_max = ImGui::GetItemRectMax();
+        const ImVec2 p0(rect_min.x, std::floor((rect_min.y + rect_max.y - icon_size) * 0.5f));
+        const ImVec2 p1(p0.x + icon_size, p0.y + icon_size);
+        ImGui::GetWindowDrawList()->AddImage(
+            reinterpret_cast<ImTextureID>(srv), p0, p1, ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f), ImGui::GetColorU32(ImGuiCol_TextDisabled));
+    }
+
     if (ImGui::BeginItemTooltip()) {
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * 35.0f);
         ImGui::TextUnformatted(desc);
         ImGui::PopTextWrapPos();
         ImGui::EndTooltip();
+    }
+}
+
+inline bool iconSelectable(rendering::SvgIconCache& icons,
+                           std::initializer_list<WORD> icon_ids,
+                           const char* text,
+                           const char* id_label,
+                           bool selected              = false,
+                           ImGuiSelectableFlags flags = 0)
+{
+    const bool clicked    = ImGui::Selectable(id_label, selected, flags);
+    const ImVec2 rect_min = ImGui::GetItemRectMin();
+    const ImVec2 rect_max = ImGui::GetItemRectMax();
+
+    const float icon_size  = (std::max)(1.0f, ImGui::GetFontSize());
+    const int32_t icon_px  = (std::max)(1, static_cast<int32_t>(std::lround(icon_size)));
+    const float gap        = ImGui::GetStyle().ItemInnerSpacing.x;
+    const float center_y   = (rect_min.y + rect_max.y) * 0.5f;
+    const ImU32 text_color = ImGui::GetColorU32(ImGuiCol_Text);
+    ImDrawList* draw_list  = ImGui::GetWindowDrawList();
+
+    float x = rect_min.x;
+    for (WORD icon_id : icon_ids) {
+        if (auto* srv = icons.getOrRender(icon_id, icon_px)) {
+            const ImVec2 p0(std::floor(x), std::floor(center_y - icon_size * 0.5f));
+            const ImVec2 p1(p0.x + icon_size, p0.y + icon_size);
+            draw_list->AddImage(reinterpret_cast<ImTextureID>(srv), p0, p1, ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f), text_color);
+        }
+        x += icon_size + gap;
+    }
+
+    const float text_y = std::floor(center_y - ImGui::GetTextLineHeight() * 0.5f);
+    draw_list->AddText(ImVec2(x, text_y), text_color, text);
+    return clicked;
+}
+
+inline void drawSvgIconAlignedToFrame(rendering::SvgIconCache& icons, WORD icon_id, ImGuiCol color_idx = ImGuiCol_Text)
+{
+    const float frame_height = ImGui::GetFrameHeight();
+    const float icon_size    = (std::max)(1.0f, ImGui::GetFontSize());
+    const int32_t icon_px    = (std::max)(1, static_cast<int32_t>(std::lround(icon_size)));
+
+    ImGui::Dummy(ImVec2(icon_size, frame_height));
+    if (auto* srv = icons.getOrRender(icon_id, icon_px)) {
+        const ImVec2 rect_min = ImGui::GetItemRectMin();
+        const ImVec2 rect_max = ImGui::GetItemRectMax();
+        const ImVec2 p0(rect_min.x, std::floor((rect_min.y + rect_max.y - icon_size) * 0.5f));
+        const ImVec2 p1(p0.x + icon_size, p0.y + icon_size);
+        ImGui::GetWindowDrawList()->AddImage(
+            reinterpret_cast<ImTextureID>(srv), p0, p1, ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f), ImGui::GetColorU32(color_idx));
     }
 }
 

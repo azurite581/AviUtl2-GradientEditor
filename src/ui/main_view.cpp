@@ -4,7 +4,7 @@
 #include <filesystem>
 #include <vector>
 
-#include "IconsMaterialSymbols.h"
+#include "assets/icon_resources.h"
 #include "gradient/gradient_types.h"
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -130,11 +130,12 @@ void MainView::render()
 MainView::MarkerToolbarActions MainView::renderMarkerToolbar(const char* id_prefix) const
 {
     MarkerToolbarActions actions{};
+    auto& icons              = *m_ctx.svg_icons;
     const auto& cfg          = *m_ctx.config;
     const float frame_height = ImGui::GetFrameHeight();
     const std::string pfx    = id_prefix;
 
-    actions.reset = imgui_utils::squareIconButton(ICON_MS_SYNC, "##" + pfx + "_reset");
+    actions.reset = imgui_utils::squareIconButton(icons, IDR_ICON_SYNC, "##" + pfx + "_reset");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", cfg.tr(L"マーカーをリセット").c_str());
     ImGui::SameLine();
 
@@ -142,31 +143,31 @@ MainView::MarkerToolbarActions MainView::renderMarkerToolbar(const char* id_pref
     const float right_width          = frame_height * right_icon_num + ImGui::GetStyle().ItemSpacing.x * (right_icon_num - 2);
     imgui_utils::alignForWidth(right_width, 1.0f);
 
-    actions.select_back = imgui_utils::squareIconButton(ICON_MS_ARROW_BACK_2, "##" + pfx + "_back");
+    actions.select_back = imgui_utils::squareIconButton(icons, IDR_ICON_ARROW_BACK_2, "##" + pfx + "_back");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", cfg.tr(L"前のマーカーを選択").c_str());
     ImGui::SameLine(0.0f, 0.0f);
 
-    actions.select_next = imgui_utils::squareIconButton(ICON_MS_PLAY_ARROW, "##" + pfx + "_next");
+    actions.select_next = imgui_utils::squareIconButton(icons, IDR_ICON_PLAY_ARROW, "##" + pfx + "_next");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", cfg.tr(L"次のマーカーを選択").c_str());
     ImGui::SameLine();
 
-    actions.distribute = imgui_utils::squareIconButton(ICON_MS_ARROW_RANGE, "##" + pfx + "_distribute");
+    actions.distribute = imgui_utils::squareIconButton(icons, IDR_ICON_ARROW_RANGE, "##" + pfx + "_distribute");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", cfg.tr(L"マーカーを等間隔に配置").c_str());
     ImGui::SameLine();
 
-    actions.distribute_with_midpoints = imgui_utils::squareIconButton(ICON_MS_FORMAT_LETTER_SPACING, "##" + pfx + "_distribute_both");
+    actions.distribute_with_midpoints = imgui_utils::squareIconButton(icons, IDR_ICON_FORMAT_LETTER_SPACING, "##" + pfx + "_distribute_both");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", cfg.tr(L"マーカーと中間点を等間隔に配置").c_str());
     ImGui::SameLine();
 
-    actions.reset_midpoints = imgui_utils::squareIconButton(ICON_MS_STAT_0, "##" + pfx + "_reset_midpoints");
+    actions.reset_midpoints = imgui_utils::squareIconButton(icons, IDR_ICON_STAT_0, "##" + pfx + "_reset_midpoints");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", cfg.tr(L"すべての中間点を中央に再配置").c_str());
     ImGui::SameLine();
 
-    actions.reverse = imgui_utils::squareIconButton(ICON_MS_SWITCH_LEFT, "##" + pfx + "_reverse");
+    actions.reverse = imgui_utils::squareIconButton(icons, IDR_ICON_SWITCH_LEFT, "##" + pfx + "_reverse");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", cfg.tr(L"マーカーを反転").c_str());
     ImGui::SameLine();
 
-    actions.remove = imgui_utils::squareIconButton(ICON_MS_DELETE, "##" + pfx + "_delete");
+    actions.remove = imgui_utils::squareIconButton(icons, IDR_ICON_DELETE, "##" + pfx + "_delete");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", cfg.tr(L"選択中のマーカーを削除").c_str());
 
     return actions;
@@ -255,7 +256,7 @@ void MainView::renderGradientEditorSection(bool applied_from_side_window)
 
     // 選択オブジェクト再読込
     ImGui::SameLine();
-    const bool update_obj_pressed = imgui_utils::squareIconButton(ICON_MS_REFRESH, "##update_obj_info");
+    const bool update_obj_pressed = imgui_utils::squareIconButton(*m_ctx.svg_icons, IDR_ICON_REFRESH, "##update_obj_info");
     if (update_obj_pressed || m_force_update_obj_info.exchange(false)) {
         if (auto lf = m_script_bridge.getFocusObjectLayerFrame(m_ctx.edit_handle)) {
             m_layer_frame = *lf;

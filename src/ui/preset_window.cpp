@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <ranges>
 
-#include "IconsMaterialSymbols.h"
+#include "assets/icon_resources.h"
 #include "codecs/grd_codec.h"
 #include "gradient/grd_converter.h"
 #include "imgui.h"
@@ -139,7 +139,7 @@ bool PresetWindow::renderCategorySelector()
         m_selected_category_name = m_categories[static_cast<size_t>(m_selected_category_index)];
 
         ImGui::TableNextColumn();
-        open_popup = imgui_utils::squareIconButton(ICON_MS_MENU, "##category_menu");
+        open_popup = imgui_utils::squareIconButton(*m_ctx.svg_icons, IDR_ICON_MENU, "##category_menu");
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_NoSharedDelay)) {
             ImGui::SetTooltip("%s", m_ctx.config->tr(L"カテゴリーを編集").c_str());
         }
@@ -152,9 +152,10 @@ bool PresetWindow::renderCategorySelector()
 
 void PresetWindow::renderCategoryEditorPopup(gradient::PresetStore& store)
 {
+    auto& icons                 = *m_ctx.svg_icons;
     const auto& cfg             = *m_ctx.config;
-    const std::string hint      = std::string(ICON_MS_SEARCH) + " " + cfg.tr(L"カテゴリーを検索または作成");
-    const float hint_width      = ImGui::CalcTextSize(hint.c_str()).x;
+    const std::string hint      = cfg.tr(L"カテゴリーを検索または作成");
+    const float hint_width      = ImGui::GetFontSize() + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::CalcTextSize(hint.c_str()).x;
     const float popup_min_width = hint_width + ImGui::GetStyle().FramePadding.x * 2.0f + ImGui::GetStyle().WindowPadding.x * 2.0f;
 
     ImGui::SetNextWindowSize({popup_min_width, 0.0f});
@@ -163,7 +164,7 @@ void PresetWindow::renderCategoryEditorPopup(gradient::PresetStore& store)
     if (ImGui::BeginPopup("preset_category_editor")) {
         ImGui::TextUnformatted(cfg.tr(L"カテゴリーを編集").c_str());
         ImGui::SameLine();
-        imgui_utils::helpMarker(ICON_MS_HELP, cfg.tr(L"カテゴリーをドラッグで並び替え、右クリックからメニューを表示して編集できます").c_str());
+        imgui_utils::helpMarker(icons, IDR_ICON_HELP, cfg.tr(L"カテゴリーをドラッグで並び替え、右クリックからメニューを表示して編集できます").c_str());
         ImGui::Separator();
 
         static ImGuiTextFilter filter;
@@ -173,6 +174,8 @@ void PresetWindow::renderCategoryEditorPopup(gradient::PresetStore& store)
             selected_index = -1;
         }
 
+        imgui_utils::drawSvgIconAlignedToFrame(icons, IDR_ICON_SEARCH, ImGuiCol_TextDisabled);
+        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
         ImGui::PushItemFlag(ImGuiItemFlags_NoNavDefaultFocus, true);
         ImGui::SetNextItemWidth(-FLT_MIN);
         if (ImGui::InputTextWithHint("##filter", hint.c_str(), filter.InputBuf, IM_COUNTOF(filter.InputBuf), ImGuiInputTextFlags_EscapeClearsAll)) {
@@ -188,10 +191,12 @@ void PresetWindow::renderCategoryEditorPopup(gradient::PresetStore& store)
         int32_t swap_a = -1;
         int32_t swap_b = -1;
         for (int32_t j = 0; j < static_cast<int32_t>(m_categories.size()); ++j) {
-            const std::string label = std::string(ICON_MS_DRAG_INDICATOR) + " " + ICON_MS_FOLDER + " " + m_categories[static_cast<size_t>(j)];
-            if (!filter.PassFilter(label.c_str())) continue;
+            const std::string& category = m_categories[static_cast<size_t>(j)];
+            if (!filter.PassFilter(category.c_str())) continue;
 
-            ImGui::Selectable(label.c_str(), selected_index == j, ImGuiSelectableFlags_NoAutoClosePopups);
+            const std::string item_id = "##cat_" + category;
+            imgui_utils::iconSelectable(icons, {IDR_ICON_DRAG_INDICATOR, IDR_ICON_FOLDER}, category.c_str(), item_id.c_str(),
+                                        selected_index == j, ImGuiSelectableFlags_NoAutoClosePopups);
 
             if (ImGui::IsItemActive() && !ImGui::IsItemHovered()) {
                 const int32_t j_next = j + (ImGui::GetMouseDragDelta(0).y < 0.0f ? -1 : 1);
@@ -329,8 +334,7 @@ void PresetWindow::renderCategoryEditorPopup(gradient::PresetStore& store)
 
         const bool exist_same_name = std::ranges::contains(m_categories, input_text);
         if (!exist_same_name && !input_text.empty()) {
-            const std::string new_label = std::string(ICON_MS_ADD) + " " + input_text;
-            if (ImGui::Selectable(new_label.c_str())) {
+            if (imgui_utils::iconSelectable(icons, {IDR_ICON_ADD}, input_text.c_str(), "##add_category")) {
                 if (auto r = store.addCategory(input_text); !r && m_ctx.logger) {
                     m_ctx.logger->error("{}", r.error());
                 } else {
@@ -376,7 +380,7 @@ void PresetWindow::renderPresetToolbar(gradient::PresetStore& store, const gradi
         // 名前変更ボタン
         ImGui::TableNextColumn();
         if (no_selection) ImGui::BeginDisabled();
-        if (imgui_utils::squareIconButton(ICON_MS_EDIT, "##edit_name")) {
+        if (imgui_utils::squareIconButton(*m_ctx.svg_icons, IDR_ICON_EDIT, "##edit_name")) {
             ImGui::OpenPopup((cfg.tr(L"名前を変更") + "###edit_name_popup").c_str());
         }
         if (no_selection) ImGui::EndDisabled();
@@ -388,7 +392,7 @@ void PresetWindow::renderPresetToolbar(gradient::PresetStore& store, const gradi
         // 上書き保存ボタン
         ImGui::TableNextColumn();
         if (no_selection) ImGui::BeginDisabled();
-        if (imgui_utils::squareIconButton(ICON_MS_SAVE, "##overwrite")) {
+        if (imgui_utils::squareIconButton(*m_ctx.svg_icons, IDR_ICON_SAVE, "##overwrite")) {
             ImGui::OpenPopup((cfg.tr(L"上書き保存") + "###overwrite_confirmation").c_str());
         }
         if (no_selection) ImGui::EndDisabled();
@@ -399,7 +403,7 @@ void PresetWindow::renderPresetToolbar(gradient::PresetStore& store, const gradi
 
         // 新規保存ボタン
         ImGui::TableNextColumn();
-        if (imgui_utils::squareIconButton(ICON_MS_SAVE_AS, "##save_as")) {
+        if (imgui_utils::squareIconButton(*m_ctx.svg_icons, IDR_ICON_SAVE_AS, "##save_as")) {
             ImGui::OpenPopup((cfg.tr(L"新規保存") + "###save_as_confirmation").c_str());
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_NoSharedDelay | ImGuiHoveredFlags_AllowWhenDisabled)) {
@@ -700,9 +704,11 @@ std::optional<gradient::Gradient> PresetWindow::renderPresetList(gradient::Prese
 
 void PresetWindow::renderMovePresetCategoryPopup(gradient::PresetStore& store, uint32_t preset_index)
 {
+    auto& icons            = *m_ctx.svg_icons;
     const auto& cfg        = *m_ctx.config;
-    const std::string hint = std::string(ICON_MS_SEARCH) + " " + cfg.tr(L"カテゴリーを検索または作成");
-    const float min_width  = ImGui::CalcTextSize(hint.c_str()).x + ImGui::GetStyle().FramePadding.x * 2.0f + ImGui::GetStyle().WindowPadding.x * 2.0f;
+    const std::string hint = cfg.tr(L"カテゴリーを検索または作成");
+    const float hint_width = ImGui::GetFontSize() + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::CalcTextSize(hint.c_str()).x;
+    const float min_width  = hint_width + ImGui::GetStyle().FramePadding.x * 2.0f + ImGui::GetStyle().WindowPadding.x * 2.0f;
 
     ImGui::SetNextWindowSize({min_width, 0.0f});
     if (!ImGui::BeginPopup("preset_category_selector")) {
@@ -711,7 +717,7 @@ void PresetWindow::renderMovePresetCategoryPopup(gradient::PresetStore& store, u
 
     ImGui::TextUnformatted(cfg.tr(L"カテゴリーを変更").c_str());
     ImGui::SameLine();
-    imgui_utils::helpMarker(ICON_MS_HELP, cfg.tr(L"カテゴリーをクリックしてプリセットを移動します").c_str());
+    imgui_utils::helpMarker(icons, IDR_ICON_HELP, cfg.tr(L"カテゴリーをクリックしてプリセットを移動します").c_str());
     ImGui::Separator();
 
     static ImGuiTextFilter filter;
@@ -720,6 +726,8 @@ void PresetWindow::renderMovePresetCategoryPopup(gradient::PresetStore& store, u
     }
 
     ImGui::PushItemFlag(ImGuiItemFlags_AllowDuplicateId, true);
+    imgui_utils::drawSvgIconAlignedToFrame(icons, IDR_ICON_SEARCH, ImGuiCol_TextDisabled);
+    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
     ImGui::PushItemFlag(ImGuiItemFlags_NoNavDefaultFocus, true);
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::InputTextWithHint("##filter", hint.c_str(), filter.InputBuf, IM_COUNTOF(filter.InputBuf), ImGuiInputTextFlags_EscapeClearsAll)) {
@@ -732,10 +740,10 @@ void PresetWindow::renderMovePresetCategoryPopup(gradient::PresetStore& store, u
 
     for (const auto& category : m_categories) {
         if (category == m_selected_category_name) continue;
-        const std::string label = std::string(ICON_MS_FOLDER) + " " + category;
-        if (!filter.PassFilter(label.c_str())) continue;
+        if (!filter.PassFilter(category.c_str())) continue;
 
-        if (ImGui::Selectable(label.c_str(), false, ImGuiSelectableFlags_NoAutoClosePopups)) {
+        const std::string item_id = "##move_cat_" + category;
+        if (imgui_utils::iconSelectable(icons, {IDR_ICON_FOLDER}, category.c_str(), item_id.c_str(), false, ImGuiSelectableFlags_NoAutoClosePopups)) {
             if (auto r = store.changePresetCategory(preset_index, category); !r && m_ctx.logger) {
                 m_ctx.logger->error("{}", r.error());
             } else {
@@ -752,9 +760,8 @@ void PresetWindow::renderMovePresetCategoryPopup(gradient::PresetStore& store, u
 
     const bool exist_same = std::ranges::contains(m_categories, input_text);
     if (!exist_same && !input_text.empty()) {
-        const std::string new_label = std::string(ICON_MS_ADD) + " " + input_text;
         ImGui::SetNextItemAllowOverlap();
-        if (ImGui::Selectable(new_label.c_str())) {
+        if (imgui_utils::iconSelectable(icons, {IDR_ICON_ADD}, input_text.c_str(), "##add_and_move_cat")) {
             if (auto r = store.addCategory(input_text); !r && m_ctx.logger) m_ctx.logger->error("{}", r.error());
             if (auto r = store.changePresetCategory(preset_index, input_text); !r && m_ctx.logger) {
                 m_ctx.logger->error("{}", r.error());

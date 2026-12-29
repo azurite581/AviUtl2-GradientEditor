@@ -8,7 +8,7 @@ if(NOT DEFINED PLUGIN_VERSION)
   set(PLUGIN_VERSION "0.1.0")
 endif()
 
-project(GradientEditor LANGUAGES C CXX)
+project(GradientEditor LANGUAGES C CXX RC)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
@@ -16,10 +16,6 @@ set(IMGUI_SOURCE ${CMAKE_SOURCE_DIR}/third_party/imgui)
 if(MSVC)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
-
-# .cpp font file generation
-include(${CMAKE_SOURCE_DIR}/src/fonts/ImGuiFontCodegen.cmake)
-imgui_font_codegen(${IMGUI_SOURCE}/misc/fonts/binary_to_compressed_c.cpp)
 
 # shader compilation
 include(${CMAKE_SOURCE_DIR}/src/shaders/CompileShaders.cmake)
@@ -55,6 +51,7 @@ add_library(${PROJECT_NAME} SHARED
   # Rendering
   ${CMAKE_SOURCE_DIR}/src/rendering/gradient_renderer.cpp
   ${CMAKE_SOURCE_DIR}/src/rendering/gradient_texture_cache.cpp
+  ${CMAKE_SOURCE_DIR}/src/rendering/svg_icon_cache.cpp
 
   # UI
   ${CMAKE_SOURCE_DIR}/src/ui/theme/aviutl2_theme.cpp
@@ -69,19 +66,14 @@ add_library(${PROJECT_NAME} SHARED
   ${CMAKE_SOURCE_DIR}/src/ui/history_window.cpp
   ${CMAKE_SOURCE_DIR}/src/ui/main_view.cpp
 
-  # Fonts
-  ${CMAKE_SOURCE_DIR}/src/fonts/icon_font_data.cpp
+  # Resources
+  ${CMAKE_SOURCE_DIR}/src/assets/icons.rc
 
   # Compiled shader headers
   ${COMPILED_PIXEL_SHADER}
   ${COMPILED_VERTEX_SHADER}
 )
 
-# icon_font_data.cpp depends on generated material_symbols.cpp
-set_source_files_properties(
-  ${CMAKE_SOURCE_DIR}/src/fonts/icon_font_data.cpp
-  PROPERTIES OBJECT_DEPENDS "${GENERATED_CPP}"
-)
 add_dependencies(${PROJECT_NAME} CompileShaders)
 
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_EXTENSIONS NO)
@@ -133,8 +125,15 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/third_par
 # nlohmann json
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/third_party/json/single_include/nlohmann)
 
-# IconFont
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/third_party/IconFontCppHeaders)
+# lunasvg
+block()
+  set(BUILD_SHARED_LIBS OFF)
+  set(LUNASVG_BUILD_EXAMPLES OFF)
+  set(LUNASVG_DISABLE_EXTERNAL_RESOURCES ON)
+  set(LUNASVG_DISABLE_LOAD_SYSTEM_FONTS ON)
+  add_subdirectory(${CMAKE_SOURCE_DIR}/third_party/lunasvg EXCLUDE_FROM_ALL)
+endblock()
+target_link_libraries(${PROJECT_NAME} PRIVATE lunasvg::lunasvg)
 
 if(WIN32)
   target_compile_definitions(${PROJECT_NAME} PRIVATE
