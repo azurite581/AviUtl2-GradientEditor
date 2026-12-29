@@ -83,12 +83,13 @@ private:
     OBJECT_LAYER_FRAME m_layer_frame = {0, 0, 0};
     PALETTE_INFO m_palette_info{};
 
-    bool m_apply          = false;
-    bool m_prev_apply     = false;
-    bool m_effect_added   = false;
-    bool m_object_created = false;
-    bool m_is_initialized = false;
-    bool m_redraw         = false;
+    bool m_apply                         = false;
+    bool m_prev_apply                    = false;
+    bool m_effect_added                  = false;
+    bool m_object_created                = false;
+    OBJECT_HANDLE m_created_focus_object = nullptr;
+    bool m_is_initialized                = false;
+    bool m_redraw                        = false;
 
     std::atomic<bool> m_force_update_obj_info                    = false;
     std::atomic<bool> m_force_reset_effect_index                 = false;

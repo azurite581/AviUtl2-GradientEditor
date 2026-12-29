@@ -57,7 +57,7 @@ public:
                             int32_t effect_index,
                             int32_t target_move_index);
 
-    bool createGradientObject(EDIT_HANDLE* edit_handle, uint32_t effect_name_index);
+    OBJECT_HANDLE createGradientObject(EDIT_HANDLE* edit_handle, uint32_t effect_name_index);
 
     struct EnsureEffectResult {
         std::optional<OBJECT_LAYER_FRAME> layer_frame;
@@ -67,6 +67,7 @@ public:
                                                  uint32_t effect_name_index,
                                                  bool should_add_if_missing);
 
+    OBJECT_HANDLE getFocusObject(EDIT_HANDLE* edit_handle);
     int32_t countFocusObjectEffect(EDIT_HANDLE* edit_handle, uint32_t effect_name_index);
     std::optional<OBJECT_LAYER_FRAME> getFocusObjectLayerFrame(EDIT_HANDLE* edit_handle);
     bool fetchPaletteInfo(EDIT_HANDLE* edit_handle, PALETTE_INFO& out_palette_info);

@@ -227,9 +227,11 @@ void MainView::renderGradientEditorSection(bool applied_from_side_window)
 
     // 新規オブジェクト作成
     if (ImGui::Button(cfg.tr(L"新規").c_str())) {
-        if (m_script_bridge.createGradientObject(m_ctx.edit_handle, m_effect_name_index)) {
-            m_effect_index   = 0;
-            m_object_created = true;
+        if (OBJECT_HANDLE created_obj = m_script_bridge.createGradientObject(m_ctx.edit_handle, m_effect_name_index)) {
+            m_created_focus_object = created_obj;
+            m_effect_index         = 0;
+            m_object_created       = true;
+            m_force_update_obj_info.store(true);
         }
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", cfg.tr(L"現在フレームにオブジェクトを作成").c_str());
@@ -244,7 +246,11 @@ void MainView::renderGradientEditorSection(bool applied_from_side_window)
     }
     imgui_utils::pushToggleButton(cfg.tr(L"反映").c_str(), &m_apply, &force_apply_state);
     if (m_prev_apply != m_apply) {
-        if (m_apply) apply_just_enabled = true;
+        if (m_apply) {
+            apply_just_enabled = true;
+        } else {
+            m_created_focus_object = nullptr;
+        }
         m_prev_apply = m_apply;
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", cfg.tr(L"スクリプトへ値を反映").c_str());
@@ -446,6 +452,15 @@ void MainView::saveStateOnExit()
 void MainView::onChangeFocusObject()
 {
     m_force_update_obj_info.store(true);
+
+    if (m_created_focus_object != nullptr) {
+        const OBJECT_HANDLE current = m_script_bridge.getFocusObject(m_ctx.edit_handle);
+        if (current == m_created_focus_object) {
+            return;
+        }
+        m_created_focus_object = nullptr;
+    }
+
     m_force_apply_state_off.store(imgui_utils::ForceState::ForceOff);
     m_force_reset_effect_index.store(true);
 }

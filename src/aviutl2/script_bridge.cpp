@@ -313,9 +313,9 @@ void ScriptBridge::applyToFocusObject(EDIT_HANDLE* edit_handle,
     });
 }
 
-bool ScriptBridge::createGradientObject(EDIT_HANDLE* edit_handle, uint32_t effect_name_index)
+OBJECT_HANDLE ScriptBridge::createGradientObject(EDIT_HANDLE* edit_handle, uint32_t effect_name_index)
 {
-    if (!edit_handle) return false;
+    if (!edit_handle) return nullptr;
 
     static constexpr const char* SHAPE_ALIAS = R"(
 [Object]
@@ -339,7 +339,7 @@ effect.name=画像ファイル
 連番ファイル=0
 )";
 
-    bool created = false;
+    OBJECT_HANDLE created = nullptr;
     plugin_utils::callSection(edit_handle->call_edit_section_param, [&](EDIT_SECTION* edit) {
         const char* alias = (effect_name_index == 0) ? SHAPE_ALIAS : IMAGE_ALIAS;
         auto obj          = edit->create_object_from_alias(alias, edit->info->layer, edit->info->frame, NEW_OBJECT_LENGTH);
@@ -349,7 +349,7 @@ effect.name=画像ファイル
 
         addDefaultEffect(edit, obj, effect_name_index);
         edit->set_focus_object(obj);
-        created = true;
+        created = obj;
     });
     return created;
 }
@@ -374,6 +374,16 @@ ScriptBridge::EnsureEffectResult ScriptBridge::ensureEffectOnFocusObject(EDIT_HA
         }
     });
     return res;
+}
+
+OBJECT_HANDLE ScriptBridge::getFocusObject(EDIT_HANDLE* edit_handle)
+{
+    if (!edit_handle) return nullptr;
+    OBJECT_HANDLE obj = nullptr;
+    plugin_utils::callSection(edit_handle->call_read_section_param, [&](EDIT_SECTION* edit) {
+        obj = edit->get_focus_object();
+    });
+    return obj;
 }
 
 int32_t ScriptBridge::countFocusObjectEffect(EDIT_HANDLE* edit_handle, uint32_t effect_name_index)
