@@ -64,7 +64,6 @@ private:
     ImVec2 m_midpoint_size{20.0f, 20.0f};
     float m_midpoint_thickness = 2.0f;
 
-    ImVec4 m_inner_border_color{0.0f, 0.0f, 0.0f, 1.0f};
     ImVec4 m_outer_border_color{1.0f, 1.0f, 1.0f, 1.0f};
     ImVec4 m_hover_border_color{1.0f, 1.0f, 1.0f, 0.6f};
     ImVec4 m_arrow_color{204.0f / 255.0f, 204.0f / 255.0f, 204.0f / 255.0f, 1.0f};

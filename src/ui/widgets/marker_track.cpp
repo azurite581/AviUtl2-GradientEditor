@@ -49,10 +49,12 @@ void MarkerTrack::setMarkerRegion(const ImVec2& p0, const ImVec2& p1) noexcept
 
 std::pair<ImVec2, ImVec2> MarkerTrack::calcDrawPos(float pos_norm, float width) const
 {
-    const float x = m_marker_p0.x + (m_marker_p1.x - m_marker_p0.x) * pos_norm;
+    const float x  = m_marker_p0.x + (m_marker_p1.x - m_marker_p0.x) * pos_norm;
+    const float w  = std::floor(width);
+    const float x0 = std::floor(x - w * 0.5f);
     return {
-        ImVec2(x - width * 0.5f, m_marker_p0.y),
-        ImVec2(x + width * 0.5f, m_marker_p1.y),
+        ImVec2(x0, std::floor(m_marker_p0.y)),
+        ImVec2(x0 + w, std::floor(m_marker_p1.y)),
     };
 }
 
@@ -158,65 +160,69 @@ std::pair<MarkerTrack::HitKind, int64_t> MarkerTrack::hitTest(const ImVec2& mous
 void MarkerTrack::drawSingleMarker(int64_t id, const ImVec2& rect_p0, const ImVec2& rect_p1, const ImVec4& rect_color) const
 {
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
-    ImVec2 p0             = rect_p0;
-    ImVec2 p1             = rect_p1;
+    const float sq_w      = std::floor(m_marker_size.x);
+    const float sq_h      = std::floor(m_marker_size.y);
+    const float arrow_h   = std::floor(m_marker_arrow_size.y);
+    const float x0        = rect_p0.x;
+    const float x1        = x0 + sq_w;
+    const float cx        = (x0 + x1) * 0.5f;
 
+    ImVec2 sq_p0{};
+    ImVec2 sq_p1{};
+
+    // ImGui 1.93+ の AddTriangle は StrokeInside が既定のため、上下ともに時計回り（CW）で頂点を渡す
     if (m_is_upward) {
-        draw_list->AddTriangleFilled(
-            ImVec2(p0.x + m_marker_size.x * 0.5f, p0.y),
-            ImVec2(p1.x, p0.y + m_marker_arrow_size.y),
-            ImVec2(p0.x, p0.y + m_marker_arrow_size.y),
-            ImGui::ColorConvertFloat4ToU32(m_arrow_color));
-        draw_list->AddTriangle(
-            ImVec2(p0.x + m_marker_size.x * 0.5f, p0.y),
-            ImVec2(p1.x, p0.y + m_marker_arrow_size.y),
-            ImVec2(p0.x, p0.y + m_marker_arrow_size.y),
-            ImGui::ColorConvertFloat4ToU32(m_outer_border_color));
-        p0.y += m_marker_arrow_size.y;
+        const float base_y = rect_p0.y + arrow_h;
+        const ImVec2 p_apex(cx, rect_p0.y);
+        const ImVec2 p_right(x1, base_y);
+        const ImVec2 p_left(x0, base_y);
+        draw_list->AddTriangleFilled(p_apex, p_right, p_left, ImGui::ColorConvertFloat4ToU32(m_arrow_color));
+        draw_list->AddTriangle(p_apex, p_right, p_left, ImGui::ColorConvertFloat4ToU32(m_outer_border_color));
+        sq_p0 = ImVec2(x0, base_y);
+        sq_p1 = ImVec2(x1, base_y + sq_h);
     } else {
-        draw_list->AddTriangleFilled(
-            ImVec2(p0.x + m_marker_size.x * 0.5f, p1.y),
-            ImVec2(p1.x, p1.y - m_marker_arrow_size.y),
-            ImVec2(p0.x, p1.y - m_marker_arrow_size.y),
-            ImGui::ColorConvertFloat4ToU32(m_arrow_color));
-        draw_list->AddTriangle(
-            ImVec2(p0.x + m_marker_size.x * 0.5f, p1.y),
-            ImVec2(p1.x, p1.y - m_marker_arrow_size.y),
-            ImVec2(p0.x, p1.y - m_marker_arrow_size.y),
-            ImGui::ColorConvertFloat4ToU32(m_outer_border_color));
+        const float base_y = rect_p1.y - arrow_h;
+        const ImVec2 p_apex(cx, rect_p1.y);
+        const ImVec2 p_left(x0, base_y);
+        const ImVec2 p_right(x1, base_y);
+        draw_list->AddTriangleFilled(p_apex, p_left, p_right, ImGui::ColorConvertFloat4ToU32(m_arrow_color));
+        draw_list->AddTriangle(p_apex, p_left, p_right, ImGui::ColorConvertFloat4ToU32(m_outer_border_color));
+        sq_p0 = ImVec2(x0, base_y - sq_h);
+        sq_p1 = ImVec2(x1, base_y);
     }
 
     ImGui::PushID(std::format("{}", id).c_str());
     {
         ImVec2 backup = ImGui::GetCursorScreenPos();
-        ImGui::SetCursorScreenPos(p0);
+        ImGui::SetCursorScreenPos(sq_p0);
         constexpr ImGuiColorEditFlags flags =
             ImGuiColorEditFlags_NoPicker | ImGuiColorEditFlags_NoOptions | ImGuiColorEditFlags_NoInputs |
-            ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoDragDrop;
-        ImGui::ColorButton("draw_markers##marker_color", rect_color, flags, m_marker_size);
+            ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoDragDrop |
+            ImGuiColorEditFlags_NoBorder;
+        ImGui::ColorButton("draw_markers##marker_color", rect_color, flags, ImVec2(sq_w, sq_h));
         ImGui::SetCursorScreenPos(backup);
     }
     ImGui::PopID();
 
-    if (!m_is_upward) {
-        p1.y -= m_marker_arrow_size.y;
-    }
-
-    draw_list->AddRect(p0, p1, ImGui::ColorConvertFloat4ToU32(m_inner_border_color), 0.0f, 3.0f, 0);
-    draw_list->AddRect(p0, p1, ImGui::ColorConvertFloat4ToU32(m_outer_border_color), 0.0f, 1.0f, 0);
+    draw_list->AddRect(sq_p0, sq_p1, ImGui::ColorConvertFloat4ToU32(m_outer_border_color), 0.0f, 1.0f, 0);
 }
 
 void MarkerTrack::highlightSingleMarker(const ImVec2& rect_p0, const ImVec2& rect_p1, const ImVec4& color, float thickness) const
 {
     ImDrawList* draw_list  = ImGui::GetWindowDrawList();
-    ImVec2 p0              = rect_p0;
-    ImVec2 p1              = rect_p1;
+    const float sq_w       = std::floor(m_marker_size.x);
+    const float sq_h       = std::floor(m_marker_size.y);
+    const float arrow_h    = std::floor(m_marker_arrow_size.y);
     constexpr float offset = 2.0f;
 
+    ImVec2 p0{};
+    ImVec2 p1{};
     if (m_is_upward) {
-        p0.y += m_marker_arrow_size.y;
+        p0 = ImVec2(rect_p0.x, rect_p0.y + arrow_h);
+        p1 = ImVec2(rect_p0.x + sq_w, p0.y + sq_h);
     } else {
-        p1.y -= m_marker_arrow_size.y;
+        p1 = ImVec2(rect_p0.x + sq_w, rect_p1.y - arrow_h);
+        p0 = ImVec2(rect_p0.x, p1.y - sq_h);
     }
 
     p0 = ImVec2(p0.x - offset, p0.y - offset);
