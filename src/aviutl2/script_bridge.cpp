@@ -15,30 +15,10 @@ std::wstring ScriptBridge::getEffectFullName(uint32_t effect_name_index)
     return std::wstring(EFFECT_NAMES[clamped]) + EFFECT_GROUP_NAME;
 }
 
-ScriptBridge::Snapshot ScriptBridge::makeSnapshot(const gradient::Gradient& grad)
-{
-    Snapshot snap;
-    snap.marker_count            = static_cast<uint32_t>(grad.color_markers.size());
-    snap.selected_color          = grad.color_markers.getSelectedMarkerValue();
-    snap.selected_marker_pos     = grad.color_markers.getSelectedMarkerPosition();
-    snap.selected_midpoint_ratio = grad.color_markers.getSelectedMidpointRatio();
-    snap.blur_width              = grad.blur_width;
-    snap.alpha_blur_width        = grad.alpha_blur_width;
-    snap.color_space_index       = grad.color_space;
-    snap.interp_dir_index        = grad.interp_dir;
-
-    snap.alpha_marker_count            = static_cast<uint32_t>(grad.alpha_markers.size());
-    snap.selected_alpha_marker_pos     = grad.alpha_markers.getSelectedMarkerPosition();
-    snap.selected_alpha_marker_value   = grad.alpha_markers.getSelectedMarkerValue().a;
-    snap.selected_alpha_midpoint_ratio = grad.alpha_markers.getSelectedMidpointRatio();
-    return snap;
-}
-
 void ScriptBridge::updateSnapshot(const gradient::Gradient& grad)
 {
-    m_curr_snapshot = makeSnapshot(grad);
-    if (m_prev_snapshot != m_curr_snapshot) {
-        m_prev_snapshot = m_curr_snapshot;
+    if (m_prev_gradient != grad) {
+        m_prev_gradient = grad;
         m_is_changed    = true;
     } else {
         m_is_changed = false;
@@ -47,8 +27,7 @@ void ScriptBridge::updateSnapshot(const gradient::Gradient& grad)
 
 void ScriptBridge::syncSnapshot(const gradient::Gradient& grad)
 {
-    m_curr_snapshot = makeSnapshot(grad);
-    m_prev_snapshot = m_curr_snapshot;
+    m_prev_gradient = grad;
     m_is_changed    = false;
 }
 
@@ -207,7 +186,7 @@ void ScriptBridge::loadGradientFromScript(EDIT_SECTION* edit,
     float alpha_blur_width = plugin_utils::getObjectItemValue(edit, object_handle, effect_name.c_str(), effect_index, L"アルファぼかし幅", 100.0f);
     grad.alpha_blur_width  = alpha_blur_width / 100.0f;
 
-    m_curr_snapshot = makeSnapshot(grad);
+    syncSnapshot(grad);
 }
 
 void ScriptBridge::applyGradientToScript(EDIT_SECTION* edit,

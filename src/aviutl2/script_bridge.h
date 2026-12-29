@@ -25,24 +25,6 @@ public:
     static constexpr std::array<const wchar_t*, 2> EFFECT_NAMES = {L"MultiGradient", L"GradientMap"};
     static constexpr int32_t NEW_OBJECT_LENGTH                  = 81;
 
-    struct Snapshot {
-        uint32_t marker_count           = 2;
-        float selected_marker_pos       = 0.0f;
-        gradient::Color4 selected_color = {0.0f, 0.0f, 0.0f, 0.0f};
-        float selected_midpoint_ratio   = 0.5f;
-        float blur_width                = 1.0f;
-        int32_t color_space_index       = 0;
-        int32_t interp_dir_index        = 0;
-
-        uint32_t alpha_marker_count         = 2;
-        float selected_alpha_marker_pos     = 0.0f;
-        float selected_alpha_marker_value   = 1.0f;
-        float selected_alpha_midpoint_ratio = 0.5f;
-        float alpha_blur_width              = 1.0f;
-
-        bool operator==(const Snapshot& rhs) const noexcept = default;
-    };
-
     explicit ScriptBridge(Logger* logger = nullptr) noexcept : m_logger{logger} {}
 
     void setLogger(Logger* logger) noexcept { m_logger = logger; }
@@ -93,15 +75,12 @@ public:
     void updateSnapshot(const gradient::Gradient& gradient);
     void syncSnapshot(const gradient::Gradient& gradient);
     [[nodiscard]] bool hasChanged() const noexcept { return m_is_changed; }
-    [[nodiscard]] const Snapshot& currentSnapshot() const noexcept { return m_curr_snapshot; }
 
 private:
-    static Snapshot makeSnapshot(const gradient::Gradient& gradient);
     static void addDefaultEffect(EDIT_SECTION* edit, OBJECT_HANDLE obj, uint32_t effect_name_index);
 
     Logger* m_logger = nullptr;
-    Snapshot m_prev_snapshot{};
-    Snapshot m_curr_snapshot{};
+    gradient::Gradient m_prev_gradient{};
     bool m_is_changed = false;
 };
 

@@ -64,7 +64,7 @@ private:
 
     MarkerToolbarActions renderMarkerToolbar(const char* id_prefix) const;
     void openColorPickerPopup();
-    void renderGradientEditorSection(bool preset_clicked_this_frame);
+    void renderGradientEditorSection(bool applied_from_side_window);
 
     UiContext m_ctx;
     gradient::Gradient m_gradient;

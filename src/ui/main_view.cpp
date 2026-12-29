@@ -96,22 +96,23 @@ void MainView::render()
         side_window_class.DockNodeFlagsOverrideSet =
             ImGuiDockNodeFlags_NoCloseButton | ImGuiDockNodeFlags_NoWindowMenuButton | ImGuiDockNodeFlags_NoUndocking;
 
-        bool preset_clicked = false;
+        bool applied_from_side_window = false;
         if (m_visibility.preset_window) {
             ImGui::SetNextWindowClass(&side_window_class);
             if (auto chosen = m_preset_window.render(m_preset_store, m_gradient)) {
                 m_history_store.push(m_gradient);
-                m_gradient     = std::move(*chosen);
-                preset_clicked = true;
-                m_redraw       = true;
+                m_gradient               = std::move(*chosen);
+                applied_from_side_window = true;
+                m_redraw                 = true;
             }
         }
 
         if (m_visibility.history_window) {
             ImGui::SetNextWindowClass(&side_window_class);
             if (auto chosen = m_history_window.render(m_history_store)) {
-                m_gradient = std::move(*chosen);
-                m_redraw   = true;
+                m_gradient               = std::move(*chosen);
+                applied_from_side_window = true;
+                m_redraw                 = true;
             }
         }
 
@@ -119,7 +120,7 @@ void MainView::render()
             ImGui::SetWindowFocus("###preset_window");
         }
 
-        renderGradientEditorSection(preset_clicked);
+        renderGradientEditorSection(applied_from_side_window);
     }
     ImGui::End();
 
@@ -181,7 +182,7 @@ void MainView::openColorPickerPopup()
     ImGui::OpenPopup(COLOR_PICKER_POPUP_ID);
 }
 
-void MainView::renderGradientEditorSection(bool preset_clicked_this_frame)
+void MainView::renderGradientEditorSection(bool applied_from_side_window)
 {
     const auto& cfg          = *m_ctx.config;
     const float frame_height = ImGui::GetFrameHeight();
@@ -422,11 +423,9 @@ void MainView::renderGradientEditorSection(bool preset_clicked_this_frame)
     const bool force_apply =
         apply_just_enabled ||
         m_object_created ||
-        (m_apply && (preset_clicked_this_frame ||
+        (m_apply && (applied_from_side_window ||
                      update_obj_pressed ||
-                     is_changed_effect_index ||
-                     color_actions.reverse ||
-                     alpha_actions.reverse));
+                     is_changed_effect_index));
 
     if (force_apply || (m_apply && m_script_bridge.hasChanged())) {
         m_script_bridge.applyToFocusObject(m_ctx.edit_handle, m_gradient, m_effect_name_index, m_effect_index, m_target_move_index);
