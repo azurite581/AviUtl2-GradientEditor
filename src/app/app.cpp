@@ -344,11 +344,30 @@ void App::renderFrame()
 
 void App::cleanup()
 {
+    bool quit_posted = false;
     if (HWND hwnd = m_window_manager.getWindowHandle()) {
-        ::PostMessageW(hwnd, WM_QUIT, 0, 0);
+        quit_posted = (::PostMessageW(hwnd, WM_QUIT, 0, 0) != 0);
     }
 
     if (m_gui_thread.joinable()) {
+        HANDLE thread_handle = m_gui_thread.native_handle();
+        if (!quit_posted) {
+            if (DWORD tid = ::GetThreadId(thread_handle); tid != 0) {
+                ::PostThreadMessageW(tid, WM_QUIT, 0, 0);
+            }
+        }
+
+        // 統合状態のプラグインはホストメインの子ウィンドウとなるため、
+        // GUI スレッド側の DestroyWindow() がホストスレッドへ同期送信するメッセージを処理しながら終了を待つ
+        while (true) {
+            const DWORD wait = ::MsgWaitForMultipleObjectsEx(1, &thread_handle, INFINITE, QS_SENDMESSAGE, MWMO_INPUTAVAILABLE);
+            if (wait == WAIT_OBJECT_0 + 1) {
+                MSG msg{};
+                ::PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
+                continue;
+            }
+            break;
+        }
         m_gui_thread.join();
     }
 }
